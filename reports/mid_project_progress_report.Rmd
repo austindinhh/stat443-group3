@@ -99,7 +99,7 @@ This chart shows the linear regression's estimate for each feature within the si
 
 1. Is there any record of how the publishing day was captured, and should the date in the web address be treated as correct instead?
 2. The data only records the day each article was published. Are posting times available, so we can also look at time of day?
-3. We plan to report each finding as a percentage change in shares for a typical article, along with a plain-language range. Would that format be useful?
+3. We plan to describe each result as a percentage change in shares for a typical article. Does this work, or would a different format be easier to use?
     - For example, "Weekend articles get roughly 25 to 35% more shares than weekday articles."
 4. As a possible follow-up, we could compare tech with business and entertainment articles to see whether the same factors matter outside tech. Would that comparison be worthwhile?
 5. Are there other features believed to matter, such as author, headline style or holidays, that are not in this data?
