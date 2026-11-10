@@ -265,6 +265,16 @@ summary(g_bic)$r.squared
 * Every remaining term is significant at 0.01
 * The final model explains about 8.5% of the variation in log shares
 
+## Save for Later Notebooks
+
+```{r save-model}
+saveRDS(list(data           = model_data,
+             bic_formula    = formula(g_bic),
+             controllable   = controllable,
+             uncontrollable = uncontrollable),
+        "../data/processed/model_data.rds")
+```
+
 \newpage
 
 # 4. Random Forest
