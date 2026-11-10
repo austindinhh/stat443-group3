@@ -1,0 +1,559 @@
+---
+title: "Optimal Length, Links and Visuals"
+output: pdf_document
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE,
+                      fig.width = 5, fig.height = 3.2, fig.align = "center",
+                      fig.path = "../figures/optimal/")
+```
+
+```{r load}
+library(dplyr)
+library(ggplot2)
+library(splines)
+
+theme_set(theme_minimal(base_size = 11) +
+            theme(plot.title    = element_text(hjust = 0.5),
+                  plot.subtitle = element_text(hjust = 0.5)))
+
+# Model data and the final (BIC) model formula
+saved      <- readRDS("../data/processed/model_data.rds")
+model_data <- saved$data |>
+  mutate(
+    log_imgs = log1p(num_imgs),
+    img_f    = cut(num_imgs, c(-Inf, 0, 1, 2, 3, 5, 10, 15, 20, 30, Inf),
+                   labels = c("0", "1", "2", "3", "4-5", "6-10", "11-15",
+                              "16-20", "21-30", "31+")) |> relevel(ref = "1"),
+    vid_f    = cut(num_videos, c(-Inf, 0, 1, 2, 5, Inf),
+                   labels = c("0", "1", "2", "3-5", "6+")),
+    self_f   = cut(num_self_hrefs, c(-Inf, 0, 1, 2, 3, 5, 10, Inf),
+                   labels = c("0", "1", "2", "3", "4-5", "6-10", "11+")) |>
+               relevel(ref = "1")
+  )
+g_bic <- lm(saved$bic_formula, data = model_data)
+n     <- nrow(model_data)
+```
+
+```{r helpers, echo = FALSE}
+# Refit the BIC model with one term removed and/or one term added
+swap <- function(old = NULL, new = NULL, base = g_bic) {
+  rhs <- ". ~ ."
+  if (!is.null(old)) rhs <- paste(rhs, "-", old)
+  if (!is.null(new)) rhs <- paste(rhs, "+", new)
+  update(base, as.formula(rhs))
+}
+
+# 10-fold CV error, same folds for every model. Used to pick spline df
+set.seed(443)
+folds <- sample(rep(1:10, length.out = n))
+cv_mse <- function(fit) {
+  f <- formula(fit)
+  mean(sapply(1:10, function(k) {
+    train <- model_data[folds != k, ]
+    test  <- model_data[folds == k, ]
+    mean((test$log_shares - predict(lm(f, data = train), test))^2)
+  }))
+}
+cv_table <- function(term, old = NULL, dfs = 2:6) {
+  sapply(dfs, function(d) cv_mse(swap(old, paste0("ns(", term, ", df = ", d, ")"))))
+}
+
+# Breakpoint on the log scale: the slope can change once at k (truncated power basis)
+hinge <- function(var, k) paste0("I(pmax(", var, " - ", log1p(k), ", 0))")
+hinge_search <- function(var, grid, base = g_bic) {
+  rss <- sapply(grid, function(k) deviance(swap(new = hinge(var, k), base = base)))
+  k <- grid[which.min(rss)]
+  list(k = k, fit = swap(new = hinge(var, k), base = base))
+}
+
+# % change in shares when a log feature doubles, below and above the breakpoint
+hinge_effects <- function(h, var, unit = "words") {
+  b <- coef(h$fit); V <- vcov(h$fit); hn <- tail(names(b), 1)
+  est <- c(b[var], b[var] + b[hn])
+  se  <- c(sqrt(V[var, var]), sqrt(V[var, var] + V[hn, hn] + 2 * V[var, hn]))
+  t   <- qt(0.975, df.residual(h$fit))
+  pct <- function(x) round(100 * (2^x - 1), 1)
+  data.frame(Range = c(paste("Below", h$k, unit), paste("Above", h$k, unit)),
+             `Change in shares when it doubles (%)` = pct(est),
+             # `95% CI` = paste0(pct(est - t * se), " to ", pct(est + t * se)),
+             check.names = FALSE)
+}
+
+# A typical tech article: median of every number, most common level of every factor
+typical <- model_data[1, ]
+for (v in names(model_data)) {
+  x <- model_data[[v]]
+  if (is.numeric(x)) typical[[v]] <- median(x)
+  if (is.factor(x))  typical[[v]] <- factor(names(which.max(table(x))), levels = levels(x))
+}
+
+# Order group labels by their leading number ("4-5" after "3", "31+" last)
+sort_levels <- function(lv) lv[order(as.numeric(sub("^([0-9]+).*", "\\1", lv)))]
+
+# Colours: the recommended level stands out, everything else is grey.
+# zone shades the range before a breakpoint
+hi   <- "steelblue"
+lo   <- "grey70"
+zone <- "#FFF3E0"
+
+# ---- Charts for the findings ----
+
+# Predicted shares for a typical article as a count feature changes, with the
+# range before the breakpoint shaded and a few values labelled. Each zone's
+# label is centred in its own zone
+plot_zones <- function(fit, raw, var, grid, cut, marks, xlab, title,
+                       left_label, right_label) {
+  shares_at <- function(x) {
+    nd <- typical[rep(1, length(x)), ]
+    nd[[raw]] <- x
+    nd[[var]] <- log1p(x)
+    exp(predict(fit, nd))
+  }
+  line <- data.frame(x = grid, y = shares_at(grid))
+  pts  <- data.frame(x = marks, y = shares_at(marks))
+  top  <- max(line$y) * 1.04
+  bot  <- min(line$y)
+  ggplot(line, aes(x, y)) +
+    annotate("rect", xmin = -Inf, xmax = cut, ymin = -Inf, ymax = Inf, fill = zone) +
+    geom_vline(xintercept = cut, linetype = "dotted", colour = "grey50") +
+    geom_line(colour = hi, linewidth = 1.1) +
+    geom_point(data = pts, colour = hi, size = 2) +
+    geom_text(data = pts, aes(label = scales::comma(round(y, -1))),
+              vjust = -0.9, size = 3) +
+    annotate("text", x = (min(grid) + cut) / 2, y = top, label = left_label,
+             vjust = 1, size = 3.2, lineheight = 0.9, colour = "grey15") +
+    annotate("text", x = (cut + max(grid)) / 2, y = bot, label = right_label,
+             vjust = 0, size = 3.2, colour = "grey15") +
+    scale_x_continuous(labels = scales::comma) +
+    scale_y_continuous(labels = scales::comma, expand = expansion(mult = c(0.05, 0.12))) +
+    labs(x = xlab, y = "Predicted shares", title = title)
+}
+
+# Predicted shares for a typical article at each level of a group feature
+group_shares <- function(fit, var) {
+  lv <- sort_levels(levels(model_data[[var]]))
+  nd <- typical[rep(1, length(lv)), ]
+  nd[[var]] <- factor(lv, levels = levels(model_data[[var]]))
+  data.frame(group = factor(lv, levels = lv), shares = exp(predict(fit, nd)))
+}
+
+plot_share_bars <- function(df, xlab, title, best = NULL) {
+  df$fill <- ifelse(df$group %in% best, "best", "other")
+  ggplot(df, aes(group, shares, fill = fill)) +
+    geom_col(width = 0.7) +
+    geom_text(aes(label = scales::comma(round(shares, -1))), vjust = -0.4, size = 3) +
+    scale_fill_manual(values = c(best = hi, other = lo), guide = "none") +
+    scale_y_continuous(labels = scales::comma, expand = expansion(mult = c(0, 0.1))) +
+    labs(x = xlab, y = "Predicted shares", title = title)
+}
+
+# Share of tech articles at each level of a group feature
+plot_article_mix <- function(var, xlab, title, best = NULL) {
+  lv <- sort_levels(levels(model_data[[var]]))
+  model_data |>
+    count(group = factor(as.character(.data[[var]]), levels = lv)) |>
+    mutate(pct = 100 * n / sum(n), fill = ifelse(group %in% best, "best", "other")) |>
+    ggplot(aes(group, pct, fill = fill)) +
+    geom_col(width = 0.7) +
+    geom_text(aes(label = paste0(round(pct), "%")), vjust = -0.4, size = 3) +
+    scale_fill_manual(values = c(best = hi, other = lo), guide = "none") +
+    scale_y_continuous(expand = expansion(mult = c(0, 0.1))) +
+    labs(x = xlab, y = "Share of tech articles (%)", title = title)
+}
+
+# ---- Charts and tables for the model checks ----
+
+# Fitted curve (blue) against the log model (dashed grey) for a typical article
+plot_curve <- function(fit, raw, var, grid, xlab, title, to_model = log1p, log_x = FALSE) {
+  nd <- typical[rep(1, length(grid)), ]
+  nd[[raw]] <- grid
+  nd[[var]] <- to_model(grid)
+  p <- predict(fit, nd, interval = "confidence")
+  df <- data.frame(x = grid, fit = exp(p[, "fit"]), lwr = exp(p[, "lwr"]),
+                   upr = exp(p[, "upr"]), current = exp(predict(g_bic, nd)))
+  g <- ggplot(df, aes(x, fit)) +
+    # geom_ribbon(aes(ymin = lwr, ymax = upr), fill = "steelblue", alpha = 0.2) +
+    geom_line(aes(y = current), colour = "grey50", linetype = "dashed") +
+    geom_line(colour = "steelblue", linewidth = 0.9) +
+    scale_y_continuous(labels = scales::comma) +
+    labs(x = xlab, y = "Predicted shares", title = title)
+  if (log_x) g <- g + scale_x_log10(labels = scales::comma)
+  g
+}
+
+# % change in shares for each group vs the comparison group, with 95% CIs
+group_effects <- function(fit, var) {
+  terms <- grep(paste0("^", var), names(coef(fit)), value = TRUE)
+  ci <- confint(fit)[terms, ]
+  data.frame(Group = sub(var, "", terms),
+             `Change in shares (%)` = round(100 * (exp(coef(fit)[terms]) - 1), 1),
+             `95% CI` = paste0(round(100 * (exp(ci[, 1]) - 1), 1), " to ",
+                               round(100 * (exp(ci[, 2]) - 1), 1)),
+             check.names = FALSE, row.names = NULL)
+}
+
+# Shares by one feature, after adjusting for the rest of the model, with no
+# shape assumed. Fit the model without the feature, take the residuals, and
+# scale them back to shares for a typical article. A smoothing spline (df fixed
+# at 5, since GCV overfits counts with many ties) shows the trend. The
+# commented-out points are averages for ~20 groups of articles
+smooth_check <- function(old, x, xlab, title) {
+  fit  <- swap(old)
+  r    <- resid(fit)
+  base <- exp(predict(fit, typical))
+  keep <- x <= quantile(x, 0.99)
+  ss <- smooth.spline(log1p(x[keep]), r[keep], df = 5)
+  sm <- data.frame(x = expm1(ss$x), y = base * exp(ss$y))
+  bins <- data.frame(x = x[keep], r = r[keep]) |>
+    mutate(bin = cut(x, unique(quantile(x, seq(0, 1, 0.05))), include.lowest = TRUE)) |>
+    group_by(bin) |>
+    summarise(x = median(x), y = base * exp(mean(r)))
+  ggplot() +
+    # geom_point(data = bins, aes(x, y), colour = "grey40") +
+    geom_line(data = sm, aes(x, y), colour = "steelblue", linewidth = 0.9) +
+    scale_x_continuous(trans = "log1p", breaks = c(0, 1, 3, 10, 30, 100, 300, 1000, 3000),
+                       labels = scales::comma) +
+    scale_y_continuous(labels = scales::comma) +
+    coord_cartesian(ylim = c(1300, 2000)) +   # same scale for every feature
+    labs(x = xlab, y = "Shares (other features fixed)", title = title)
+}
+
+# One row of the comparison table: new model vs the BIC model
+compare_row <- function(feature, shape, fit) {
+  data.frame(Feature = feature, `Shape tested` = shape,
+             `Extra terms` = length(coef(fit)) - length(coef(g_bic)),
+             `AIC change` = round(AIC(fit) - AIC(g_bic), 1),
+             `BIC change` = round(BIC(fit) - BIC(g_bic), 1),
+             `p-value` = format.pval(anova(g_bic, fit)[2, "Pr(>F)"], digits = 2, eps = 0.001),
+             check.names = FALSE)
+}
+```
+
+```{r fits, echo = FALSE}
+# Word count
+words_hinge  <- hinge_search("log_words", seq(300, 2000, by = 50))
+words_hinge2 <- hinge_search("log_words", seq(800, 2500, by = 50), base = words_hinge$fit)
+href_hinge   <- hinge_search("log_hrefs", 3:30)
+
+# Spline flexibility (df) picked by 10-fold CV
+cv <- data.frame(df         = 2:6,
+                 Words      = cv_table("log_words", "log_words"),
+                 Links      = cv_table("log_hrefs", "log_hrefs"),
+                 Self_links = cv_table("log_self_hrefs", "log_self_hrefs"))
+best <- sapply(cv[-1], function(x) cv$df[which.min(x)])
+
+g_words_ns <- swap("log_words", paste0("ns(log_words, df = ", best["Words"], ")"))
+g_href_ns  <- swap("log_hrefs", paste0("ns(log_hrefs, df = ", best["Links"], ")"))
+g_self_ns  <- swap("log_self_hrefs", paste0("ns(log_self_hrefs, df = ", best["Self_links"], ")"))
+g_self_f   <- swap("log_self_hrefs", "self_f")
+
+# Images and videos: one mean per group (lack-of-fit style)
+g_img_log <- swap(new = "log_imgs")
+g_img_f   <- swap(new = "img_f")
+g_vid     <- swap("vid_group", "vid_f")
+```
+
+# Approach
+
+The main model puts word count and links on a log scale, so each extra word or
+link adds a little less than the one before. That shape can never turn
+negative, which means the model can't show a point where more starts to hurt.
+To look for one, we gave each feature a more flexible shape, one at a time,
+and kept everything else in the model fixed.
+
+* Word count and outside links get a line that can bend (a breakpoint or a
+  spline)
+* Self-links, videos and images are split into groups, and each group gets its
+  own average
+
+The tests behind each result are under Model Checks, and the helper code is in
+the .Rmd.
+
+\newpage
+
+# Findings
+
+Every chart in this section shows predicted shares for a typical tech article,
+meaning a weekday post with every other feature at its usual value. Only the
+feature on the x-axis changes.
+
+## Word Count
+
+```{r words-zones, fig.width = 6.5, fig.height = 3.6}
+plot_zones(words_hinge$fit, "n_tokens_content", "log_words",
+           grid  = seq(100, quantile(model_data$n_tokens_content, 0.99), by = 10),
+           cut   = words_hinge$k, marks = c(250, 500, 1000, 1500, 2000, 2500),
+           xlab  = "Words", title = "Longer articles keep getting more shares",
+           left_label  = "Little\nchange",
+           right_label = "Steady gains past 500 words")
+```
+
+```{r words-table}
+knitr::kable(hinge_effects(words_hinge, "log_words"), row.names = FALSE)
+```
+
+* Below 500 words, length barely matters
+* Past 500 words, every time an article doubles in length it gets about 12%
+  more shares. A typical article goes from about 1,600 shares at 500 words to
+  about 1,900 at 1,250 and 2,100 at 2,500
+* We found no length where shares start to fall, up to about 2,500 words (the
+  99th percentile)
+
+\newpage
+
+## Outside Links
+
+```{r links-zones, fig.width = 6.5, fig.height = 3.6}
+plot_zones(href_hinge$fit, "num_hrefs", "log_hrefs",
+           grid  = seq(quantile(model_data$num_hrefs, 0.05),
+                       quantile(model_data$num_hrefs, 0.99), by = 0.5),
+           cut   = href_hinge$k, marks = c(3, 7, 15, 25, 40),
+           xlab  = "Links in the article", title = "Outside links help once past about 7",
+           left_label  = "No real\ngain",
+           right_label = "Shares climb past 7 links")
+```
+
+```{r links-table}
+knitr::kable(hinge_effects(href_hinge, "log_hrefs", "links"), row.names = FALSE)
+```
+
+* Self-links are held fixed here, so this shows the effect of links to other
+  sites
+* Up to about 7 links there's no gain, and maybe a slight dip. After that,
+  doubling the links adds about 18%, from about 1,550 shares at 7 links to
+  1,950 at 20 and 2,300 at 40
+* We found no point where more links hurt, up to about 40 links (the 99th
+  percentile)
+
+\newpage
+
+## Self-links
+
+```{r self-bars, fig.show = "hold", out.width = "49%", fig.align = "default", fig.width = 4.5, fig.height = 3.4}
+plot_share_bars(group_shares(g_self_f, "self_f"), "Links to the site's own articles",
+                "One self-link does best", best = "1")
+plot_article_mix("self_f", "Links to the site's own articles",
+                 "Most articles have more than that", best = "1")
+```
+
+* Self-links are the one feature where more clearly means fewer shares
+* A typical article with 1 self-link gets about 2,050 shares. With 2 it drops
+  to about 1,800, and with 3 or more it falls to about 1,350 to 1,550
+* Articles with no self-links also do worse, at about 1,700
+* Only 9% of tech articles have exactly 1 self-link. Two thirds have 3 or more,
+  so most articles could gain by cutting back
+
+\newpage
+
+## Videos and Images
+
+```{r visual-bars, fig.show = "hold", out.width = "49%", fig.align = "default", fig.width = 4.5, fig.height = 3.4}
+plot_share_bars(group_shares(g_vid, "vid_f"), "Videos",
+                "Gains stop at 2 videos", best = "2")
+plot_share_bars(group_shares(g_img_f, "img_f"), "Images",
+                "No clear best number of images") +
+  theme(axis.text.x = element_text(size = 7))
+```
+
+* One video lifts a typical article from about 1,650 to 1,950 shares, and two
+  lift it to about 2,150. Three or more add nothing beyond that
+* Images go up and down with no pattern. Articles with 3 to 5 images do a bit
+  better than those with 1 or 2, but 6 to 10 images do no better than 1, and
+  nothing is gained past 20
+* Only about 2% of tech articles have more than 2 videos, so we can't say
+  whether extra videos hurt
+
+\newpage
+
+# Model Checks
+
+## Comparing Shapes
+
+Each new shape is compared with the original model three ways. The F test
+(`anova()`) asks whether the extra terms explain significantly more of the
+variation in shares. AIC and BIC weigh fit against the number of terms, and a
+negative change means the new model is better. BIC charges more for each extra
+term, so a shape that also improves BIC is the stronger result.
+
+```{r comparison}
+rbind(
+  compare_row("Word count",    paste("Breakpoint at", words_hinge$k, "words"), words_hinge$fit),
+  compare_row("Word count",    "Natural spline",       g_words_ns),
+  compare_row("All links",     paste("Breakpoint at", href_hinge$k, "links"), href_hinge$fit),
+  compare_row("All links",     "Natural spline",       g_href_ns),
+  compare_row("Self-links",    "Natural spline",       g_self_ns),
+  compare_row("Self-links",    "Groups",               g_self_f),
+  compare_row("Images",        "Log (added back)",     g_img_log),
+  compare_row("Images",        "Groups",               g_img_f),
+  compare_row("Videos",        "0 / 1 / 2 / 3-5 / 6+", g_vid)
+) |> knitr::kable(row.names = FALSE)
+```
+
+* Links and self-links need a curve. Both improve AIC and BIC by 20 or more
+* Word count improves a little, with BIC about even
+* For self-links, the groups show the same pattern as the spline but use more
+  terms, so BIC prefers the spline
+* Images differ by group, but not in any order, and BIC gets much worse
+* Videos stay as they are
+
+\newpage
+
+## Picking Spline Flexibility
+
+A natural cubic spline (`ns()`) splits a feature's range into pieces at points
+called knots and fits a cubic curve in each piece, joined smoothly. Past the
+outer knots it becomes a straight line, which keeps the ends from swinging
+around where there's little data. More degrees of freedom (df) means more
+knots and a bendier curve.
+
+To pick the df we used 10-fold cross-validation. The articles are split into 10
+groups, the model is fit on 9 and tested on the one left out, and this repeats
+until every group has been left out once. The df with the lowest average test
+error wins, since that one predicts new articles best.
+
+```{r cv}
+rbind(data.frame(df = "Log (current)", Words = cv_mse(g_bic), Links = cv_mse(g_bic),
+                 Self_links = cv_mse(g_bic)),
+      transform(cv, df = as.character(df))) |>
+  knitr::kable(digits = 5, col.names = c("df", "Words", "All links", "Self-links"))
+```
+
+* Each number is the average prediction error on articles the model didn't see
+  while fitting. Lower is better. The top row is the log model, for comparison
+* Each spline uses the df with the lowest error, which is 4 for word count and
+  self-links and 2 for all links
+* For word count every df barely beats the log model, so the choice hardly
+  matters. For links, every spline is clearly better. For self-links, the error
+  drops sharply at 4 df, which is when the curve is flexible enough to catch
+  the peak at 1 self-link
+
+\newpage
+
+## Breakpoints
+
+A breakpoint model lets the line change slope once, at a point $k$. In R that's
+the term `I(pmax(x - k, 0))`, which is 0 below $k$ and grows after it, so its
+coefficient is the change in slope. We tried every $k$ from 300 to 2,000 words
+(3 to 30 for links) and kept the one with the smallest residual sum of squares.
+Since $k$ is picked to fit best, its p-value is a little optimistic.
+
+To see whether gains slow down for long articles, we added a second break for
+word count.
+
+```{r words-hinge2}
+b2 <- coef(words_hinge2$fit)
+data.frame(Range = c(paste("Below", words_hinge$k), paste(words_hinge$k, "to", words_hinge2$k),
+                     paste("Above", words_hinge2$k)),
+           `Change in shares when length doubles (%)` =
+             round(100 * (2^cumsum(b2[grep("log_words", names(b2))]) - 1), 1),
+           check.names = FALSE, row.names = NULL) |>
+  knitr::kable()
+anova(words_hinge$fit, words_hinge2$fit)
+```
+
+* Gains may slow after `r format(words_hinge2$k, big.mark = ",")` words, but
+  the second break isn't significant
+  (p = `r round(anova(words_hinge$fit, words_hinge2$fit)[2, "Pr(>F)"], 2)`), and
+  only `r sum(model_data$n_tokens_content > words_hinge2$k)` articles are that
+  long
+
+\newpage
+
+## Fitted Curves vs the Log Model
+
+The blue line is the new shape and the dashed grey line is the original log
+model, both for a typical article.
+
+```{r fitted-curves, fig.show = "hold", out.width = "49%", fig.align = "default", fig.width = 4.5, fig.height = 3.2}
+plot_curve(words_hinge$fit, "n_tokens_content", "log_words",
+           exp(seq(log(100), log(quantile(model_data$n_tokens_content, 0.99)),
+                   length.out = 100)),
+           "Words (log scale)", "Word count (breakpoint)", log_x = TRUE)
+plot_curve(g_href_ns, "num_hrefs", "log_hrefs",
+           seq(1, quantile(model_data$num_hrefs, 0.99), by = 1),
+           "All links (log scale)", "All links (spline)", log_x = TRUE)
+plot_curve(g_self_ns, "num_self_hrefs", "log_self_hrefs",
+           seq(0, quantile(model_data$num_self_hrefs, 0.99), by = 1),
+           "Self-links", "Self-links (spline)")
+```
+
+* For word count the two lines are close. The breakpoint is flatter for short
+  articles and steeper for long ones
+* For links, the log model misses the dip before 7 links and the faster climb
+  after
+* For self-links, the log model can only fall smoothly from 0, so it misses the
+  peak at 1
+
+\newpage
+
+## Group Estimates
+
+Here each self-link, video and image count gets its own estimate, so the
+data can show any pattern, including ups and downs a curve would smooth over.
+It's the same idea as the lack-of-fit test. If these separate estimates fit
+much better than a curve, the curve is missing something.
+
+Each row shows how many more or fewer shares (in %) that group gets compared
+with the group named in the table title, with everything else held fixed. When
+the 95% interval doesn't include 0, the difference is unlikely to be chance.
+
+```{r group-tables}
+knitr::kable(group_effects(g_self_f, "self_f"),
+             caption = "Self-links, compared with 1 self-link")
+knitr::kable(group_effects(g_vid, "vid_f"),
+             caption = "Videos, compared with no video")
+knitr::kable(group_effects(g_img_f, "img_f"),
+             caption = "Images, compared with 1 image")
+```
+
+* Compared with 1 self-link, every other group gets fewer shares, and every
+  interval sits below 0
+* For videos, 1 and 2 are clearly above no video. The 3-5 and 6+ groups are
+  about the same as 2, with wide intervals
+* For images, several intervals include 0 and the estimates don't follow an
+  order
+
+\newpage
+
+## Shape Check
+
+These plots show how shares change as each feature increases, with the other
+features held fixed and no shape assumed. The line is a smoothing spline, which
+follows the data as closely as it can while staying smooth.
+
+To hold the other features fixed, we fit the model without the feature and
+looked at how far each article landed above or below its prediction. Those
+gaps are then converted back to shares for a typical article. The spline is
+fixed at 5 df, because the automatic choice overfits when many articles share
+the same count. All four plots use the same y-axis so the size of each effect
+can be compared.
+
+```{r shape-check, fig.show = "hold", out.width = "49%", fig.align = "default", fig.width = 4.5, fig.height = 3.2}
+smooth_check("log_words", model_data$n_tokens_content, "Words (log scale)", "Word count")
+smooth_check("log_hrefs", model_data$num_hrefs, "Links (log scale)", "All links")
+smooth_check("log_self_hrefs", model_data$num_self_hrefs, "Self-links (log scale)",
+             "Self-links")
+smooth_check(NULL, model_data$num_imgs, "Images (log scale)", "Images")
+```
+
+* Word count picks up after about 500 words, links after about 7, and
+  self-links peak at 1, the same as in the findings
+* Images have no clear trend
+
+\newpage
+
+# Summary
+
+| Feature | What happens as it increases | Recommendation |
+|:--|:--|:--|
+| Word count | Little change under 500 words, then steady gains | Avoid very short articles. Longer doesn't hurt |
+| Links to other sites | No gain up to about 7, then steady gains | More outside links help past about 7 |
+| Self-links | Peaks at 1, then falls | Link to 1 of the site's own stories. Avoid 3 or more |
+| Videos | Gains up to 2, then flat | Use 1 or 2 videos |
+| Images | No consistent pattern | No clear best number |
+
+* Self-links are the only feature we tested where more means fewer shares
+* In the final model, word count should use the breakpoint and both link
+  features should use splines. Everything else can stay as is
