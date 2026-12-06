@@ -41,7 +41,7 @@ plot_median_by <- function(data, group_var, xlab, title = NULL) {
     ggplot(aes({{ group_var }}, median_shares)) +
     geom_col(fill = "steelblue") +
     geom_text(aes(label = paste0("n = ", comma_fmt(n))), vjust = -0.4, size = 3) +
-    scale_y_continuous(labels = comma_fmt, limits = c(0, NA)) +
+    scale_y_continuous(labels = comma_fmt, expand = expansion(mult = c(0, 0.1))) +
     labs(x = xlab, y = "Median shares", title = title)
 }
 ```
