@@ -234,7 +234,7 @@ data.frame(
 
 * Backward elimination, starting from the full model
 * AIC drops 7 features. BIC drops 14, since it penalizes extra terms more
-* Both keep weekend, videos, word count, links, links, article tone,
+* Both keep weekend, videos, word count, links, self-links, article tone,
   subjectivity, headline tone, keyword popularity, linked-article popularity
   and quarter
 * BIC also drops images, title length, number of keywords, word variety, the
@@ -408,53 +408,70 @@ data.frame(feature = rownames(importance(rf)),
   by $100(e^{\hat\beta} - 1)\%$ for a one-unit increase
 * For log features, doubling the count changes shares by $100(2^{\hat\beta} - 1)\%$
 * For scores from 0 to 1, we use a 0.1 increase: $100(e^{0.1\hat\beta} - 1)\%$
+* 95% confidence intervals transform the ends of the interval for $\hat\beta$
+  the same way
 
 ```{r effects}
-b <- coef(g_bic)
+# % change in shares for a coefficient: per unit, per doubling, or per 0.1
+to_pct <- function(x, scale) {
+  100 * (case_when(scale == "double" ~ 2^x,
+                   scale == "tenth"  ~ exp(0.1 * x),
+                   TRUE              ~ exp(x)) - 1)
+}
 
 effects <- data.frame(
   change = c("Weekend instead of weekday", "1 video instead of none",
              "2+ videos instead of none", "Double the word count",
-             "Double the links", "Double the links to other articles",
+             "Double the links", "Double the links to the site's own stories",
              "Article tone +0.1 (more positive)", "Subjectivity +0.1 (more opinion)",
              "Headline tone +0.1 (more positive)",
              "Double keyword popularity", "Double linked-article popularity"),
   group = c(rep("Controllable", 9), rep("Uncontrollable", 2)),
-  pct_change = c(exp(b["weekendWeekend"]) - 1,
-                 exp(b["vid_group1"]) - 1,
-                 exp(b["vid_group2+"]) - 1,
-                 2^b["log_words"] - 1,
-                 2^b["log_hrefs"] - 1,
-                 2^b["log_self_hrefs"] - 1,
-                 exp(0.1 * b["global_sentiment_polarity"]) - 1,
-                 exp(0.1 * b["global_subjectivity"]) - 1,
-                 exp(0.1 * b["title_sentiment_polarity"]) - 1,
-                 2^b["log_kw_avg_avg"] - 1,
-                 2^b["log_self_ref"] - 1)
-) |>
-  mutate(pct_change = round(100 * pct_change, 1))
+  term  = c("weekendWeekend", "vid_group1", "vid_group2+", "log_words", "log_hrefs",
+            "log_self_hrefs", "global_sentiment_polarity", "global_subjectivity",
+            "title_sentiment_polarity", "log_kw_avg_avg", "log_self_ref"),
+  scale = c("unit", "unit", "unit", "double", "double", "double",
+            "tenth", "tenth", "tenth", "double", "double")
+)
 
-knitr::kable(effects, row.names = FALSE)
+ci <- confint(g_bic)
+effects <- effects |>
+  mutate(pct_change = to_pct(coef(g_bic)[term], scale),
+         lower      = to_pct(ci[term, 1], scale),
+         upper      = to_pct(ci[term, 2], scale),
+         across(c(pct_change, lower, upper), \(x) round(x, 1)))
+
+effects |>
+  select(change, group, pct_change, lower, upper) |>
+  knitr::kable(row.names = FALSE,
+               col.names = c("Change", "Group", "Change in shares (%)",
+                             "95% CI lower", "95% CI upper"))
 ```
 
-```{r effects-chart, fig.height = 4}
+```{r effects-chart, fig.width = 7.5, fig.height = 4}
 effects |>
   filter(group == "Controllable") |>
   ggplot(aes(pct_change, reorder(change, pct_change))) +
-  geom_col(fill = "steelblue") +
-  geom_text(aes(label = paste0(pct_change, "%"),
-                hjust = ifelse(pct_change > 0, -0.15, 1.15)), size = 3) +
-  scale_x_continuous(expand = expansion(mult = 0.25)) +
+  geom_col(fill = "steelblue", width = 0.7) +
+  geom_errorbar(aes(xmin = lower, xmax = upper), width = 0.25, colour = "black") +
+  geom_text(aes(x = ifelse(pct_change > 0, upper, lower),
+                label = paste0(round(pct_change), "%"),
+                hjust = ifelse(pct_change > 0, -0.3, 1.3)), size = 3) +
+  geom_vline(xintercept = 0, colour = "grey40") +
+  scale_x_continuous(expand = expansion(mult = 0.15)) +
   labs(x = "Change in shares (%)", y = NULL,
-       title = "Weekend posting and videos move shares the most")
+       title = "Weekend posting and videos move shares the most",
+       subtitle = "Bars are estimates. Black lines are 95% confidence intervals")
 ```
 
-* Posting on a weekend instead of a weekday: about 34% more shares
-* One video: about 17% more shares. Two or more: about 30% more
+* Weekend instead of weekday: about 34% more shares (95% CI 27% to 42%)
+* One video: about 17% more (12% to 23%)
+* Two or more videos: about 30% more (20% to 40%)
 * Doubling the word count: about 7% more. Doubling the links: about 8% more
-* Doubling links to other articles: about 11% fewer
-* A more positive article: slightly fewer shares. A more opinionated article or
-  a more positive headline: slightly more
+* Doubling links to the site's own stories: about 11% fewer (8% to 13%)
+* A more positive article gets slightly fewer shares, whereas a more opinionated
+  article or a more positive headline gets slightly more
+* No interval includes 0
 * Images aren't in the final model, so they don't affect shares once the other
   features are accounted for
 
@@ -462,9 +479,9 @@ effects |>
 
 ```{r url-check}
 g_url <- update(g_bic, . ~ . - weekend + url_is_weekend)
-round(100 * (exp(coef(g_url)["url_is_weekend"]) - 1), 1)
+round(100 * (exp(c(coef(g_url)["url_is_weekend"], confint(g_url)["url_is_weekend", ])) - 1), 1)
 ```
 
 * About a quarter of articles have a different weekday in the URL than in the data
-* Using the URL date, the weekend effect is about 26% instead of 34%
+* Using the URL date, the weekend effect is about 26% (19% to 33%) instead of 34%
 * Smaller, but still the largest controllable effect
