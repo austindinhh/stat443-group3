@@ -68,16 +68,31 @@ hinge_search <- function(var, grid, base = g_bic) {
   list(k = k, fit = swap(new = hinge(var, k), base = base))
 }
 
+# % change in shares for a weighted sum of coefficients, with a 95% CI.
+# w is a named vector of weights, e.g. c(log_words = log(2)) for doubling
+contrast_pct <- function(fit, w) {
+  est <- sum(w * coef(fit)[names(w)])
+  se  <- sqrt(drop(t(w) %*% vcov(fit)[names(w), names(w)] %*% w))
+  t   <- qt(0.975, df.residual(fit))
+  round(100 * (exp(est + c(0, -t, t) * se) - 1), 1)
+}
+fmt_ci <- function(p) sprintf("%.1f to %.1f", p[2], p[3])
+
+# Weights for moving a log feature from one count to another in a breakpoint model
+hinge_weights <- function(h, var, from, to) {
+  past_k <- function(x) max(log1p(x) - log1p(h$k), 0)
+  setNames(c(log1p(to) - log1p(from), past_k(to) - past_k(from)),
+           c(var, tail(names(coef(h$fit)), 1)))
+}
+
 # % change in shares when a log feature doubles, below and above the breakpoint
 hinge_effects <- function(h, var, unit = "words") {
-  b <- coef(h$fit); V <- vcov(h$fit); hn <- tail(names(b), 1)
-  est <- c(b[var], b[var] + b[hn])
-  se  <- c(sqrt(V[var, var]), sqrt(V[var, var] + V[hn, hn] + 2 * V[var, hn]))
-  t   <- qt(0.975, df.residual(h$fit))
-  pct <- function(x) round(100 * (2^x - 1), 1)
+  hn <- tail(names(coef(h$fit)), 1)
+  below <- contrast_pct(h$fit, setNames(log(2), var))
+  above <- contrast_pct(h$fit, setNames(c(log(2), log(2)), c(var, hn)))
   data.frame(Range = c(paste("Below", h$k, unit), paste("Above", h$k, unit)),
-             `Change in shares when it doubles (%)` = pct(est),
-             # `95% CI` = paste0(pct(est - t * se), " to ", pct(est + t * se)),
+             `Change in shares when it doubles (%)` = c(below[1], above[1]),
+             `95% CI` = c(fmt_ci(below), fmt_ci(above)),
              check.names = FALSE)
 }
 
@@ -98,6 +113,17 @@ hi   <- "steelblue"
 lo   <- "grey70"
 zone <- "#FFF3E0"
 
+# Predicted shares for a typical article at counts x of one log feature
+shares_at <- function(fit, raw, var, x) {
+  nd <- typical[rep(1, length(x)), ]
+  nd[[raw]] <- x
+  nd[[var]] <- log1p(x)
+  exp(predict(fit, nd))
+}
+
+# Predicted shares rounded to the nearest 10, for the text
+shares_txt <- function(x) scales::comma(round(x, -1))
+
 # ---- Charts for the findings ----
 
 # Predicted shares for a typical article as a count feature changes, with the
@@ -105,14 +131,8 @@ zone <- "#FFF3E0"
 # label is centred in its own zone
 plot_zones <- function(fit, raw, var, grid, cut, marks, xlab, title,
                        left_label, right_label) {
-  shares_at <- function(x) {
-    nd <- typical[rep(1, length(x)), ]
-    nd[[raw]] <- x
-    nd[[var]] <- log1p(x)
-    exp(predict(fit, nd))
-  }
-  line <- data.frame(x = grid, y = shares_at(grid))
-  pts  <- data.frame(x = marks, y = shares_at(marks))
+  line <- data.frame(x = grid, y = shares_at(fit, raw, var, grid))
+  pts  <- data.frame(x = marks, y = shares_at(fit, raw, var, marks))
   top  <- max(line$y) * 1.04
   bot  <- min(line$y)
   ggplot(line, aes(x, y)) +
@@ -189,8 +209,8 @@ group_effects <- function(fit, var) {
   ci <- confint(fit)[terms, ]
   data.frame(Group = sub(var, "", terms),
              `Change in shares (%)` = round(100 * (exp(coef(fit)[terms]) - 1), 1),
-             `95% CI` = paste0(round(100 * (exp(ci[, 1]) - 1), 1), " to ",
-                               round(100 * (exp(ci[, 2]) - 1), 1)),
+             `95% CI` = sprintf("%.1f to %.1f", 100 * (exp(ci[, 1]) - 1),
+                                100 * (exp(ci[, 2]) - 1)),
              check.names = FALSE, row.names = NULL)
 }
 
@@ -263,8 +283,7 @@ negative, which means the model can't show a point where more starts to hurt.
 To look for one, we gave each feature a more flexible shape, one at a time,
 and kept everything else in the model fixed.
 
-* Word count and outside links get a line that can bend (a breakpoint or a
-  spline)
+* Word count and links get a line that can bend (a breakpoint or a spline)
 * Self-links, videos and images are split into groups, and each group gets its
   own average
 
@@ -278,6 +297,17 @@ the .Rmd.
 Every chart in this section shows predicted shares for a typical tech article,
 meaning a weekday post with every other feature at its usual value. Only the
 feature on the x-axis changes.
+
+```{r text-values, echo = FALSE}
+# Predicted shares quoted in the text, so the text matches the chart labels
+words_at <- shares_txt(shares_at(words_hinge$fit, "n_tokens_content", "log_words",
+                                 c(500, 1000, 2500)))
+links_at <- shares_txt(shares_at(href_hinge$fit, "num_hrefs", "log_hrefs", c(7, 15, 40)))
+self_sh  <- with(group_shares(g_self_f, "self_f"), setNames(shares, group))
+vid_sh   <- with(group_shares(g_vid, "vid_f"), setNames(shares_txt(shares), group))
+self_3up <- shares_txt(range(self_sh[c("3", "4-5", "6-10", "11+")]))
+pct_txt  <- function(x) paste0(round(100 * mean(x)), "%")
+```
 
 ## Word Count
 
@@ -296,21 +326,21 @@ knitr::kable(hinge_effects(words_hinge, "log_words"), row.names = FALSE)
 
 * Below 500 words, length barely matters
 * Past 500 words, every time an article doubles in length it gets about 12%
-  more shares. A typical article goes from about 1,600 shares at 500 words to
-  about 1,900 at 1,250 and 2,100 at 2,500
+  more shares. A typical article goes from about `r words_at[1]` shares at 500
+  words to `r words_at[2]` at 1,000 and `r words_at[3]` at 2,500
 * We found no length where shares start to fall, up to about 2,500 words (the
   99th percentile)
 
 \newpage
 
-## Outside Links
+## Links
 
 ```{r links-zones, fig.width = 6.5, fig.height = 3.6}
 plot_zones(href_hinge$fit, "num_hrefs", "log_hrefs",
            grid  = seq(quantile(model_data$num_hrefs, 0.05),
                        quantile(model_data$num_hrefs, 0.99), by = 0.5),
            cut   = href_hinge$k, marks = c(3, 7, 15, 25, 40),
-           xlab  = "Links in the article", title = "Outside links help once past about 7",
+           xlab  = "Links in the article", title = "Links help once past about 7",
            left_label  = "No real\ngain",
            right_label = "Shares climb past 7 links")
 ```
@@ -319,11 +349,11 @@ plot_zones(href_hinge$fit, "num_hrefs", "log_hrefs",
 knitr::kable(hinge_effects(href_hinge, "log_hrefs", "links"), row.names = FALSE)
 ```
 
-* Self-links are held fixed here, so this shows the effect of links to other
-  sites
+* Counts all links. Links to the site's own stories are held fixed, so the
+  extra links point elsewhere
 * Up to about 7 links there's no gain, and maybe a slight dip. After that,
-  doubling the links adds about 18%, from about 1,550 shares at 7 links to
-  1,950 at 20 and 2,300 at 40
+  doubling the links adds about 18%, from about `r links_at[1]` shares at 7
+  links to `r links_at[2]` at 15 and `r links_at[3]` at 40
 * We found no point where more links hurt, up to about 40 links (the 99th
   percentile)
 
@@ -339,11 +369,13 @@ plot_article_mix("self_f", "Links to the site's own articles",
 ```
 
 * Self-links are the one feature where more clearly means fewer shares
-* A typical article with 1 self-link gets about 2,050 shares. With 2 it drops
-  to about 1,800, and with 3 or more it falls to about 1,350 to 1,550
-* Articles with no self-links also do worse, at about 1,700
-* Only 9% of tech articles have exactly 1 self-link. Two thirds have 3 or more,
-  so most articles could gain by cutting back
+* A typical article with 1 self-link gets about `r shares_txt(self_sh["1"])`
+  shares. With 2 it drops to about `r shares_txt(self_sh["2"])`, and with 3 or
+  more it falls to about `r self_3up[1]` to `r self_3up[2]`
+* Articles with no self-links also do worse, at about `r shares_txt(self_sh["0"])`
+* Only `r pct_txt(model_data$num_self_hrefs == 1)` of tech articles have exactly
+  1 self-link and `r pct_txt(model_data$num_self_hrefs >= 3)` have 3 or more, so
+  most articles could gain by cutting back
 
 \newpage
 
@@ -357,13 +389,44 @@ plot_share_bars(group_shares(g_img_f, "img_f"), "Images",
   theme(axis.text.x = element_text(size = 7))
 ```
 
-* One video lifts a typical article from about 1,650 to 1,950 shares, and two
-  lift it to about 2,150. Three or more add nothing beyond that
+* One video lifts a typical article from about `r vid_sh["0"]` to
+  `r vid_sh["1"]` shares, and two lift it to about `r vid_sh["2"]`. Three or
+  more add nothing beyond that
 * Images go up and down with no pattern. Articles with 3 to 5 images do a bit
   better than those with 1 or 2, but 6 to 10 images do no better than 1, and
   nothing is gained past 20
 * Only about 2% of tech articles have more than 2 videos, so we can't say
   whether extra videos hurt
+
+\newpage
+
+## Changes for a Typical Article
+
+Each row is one change to a typical article, using the model that fits that
+feature best. The changes can't be added together.
+
+```{r recommendations}
+recs <- list(
+  "Weekday to weekend"   = contrast_pct(g_bic, c(weekendWeekend = 1)),
+  "3 self-links to 1"    = contrast_pct(g_self_f, c(self_f3 = -1)),
+  "No video to 1 video"  = contrast_pct(g_vid, c(vid_f1 = 1)),
+  "No video to 2 videos" = contrast_pct(g_vid, c(vid_f2 = 1)),
+  "7 links to 15"        = contrast_pct(href_hinge$fit,
+                                        hinge_weights(href_hinge, "log_hrefs", 7, 15)),
+  "400 words to 1,000"   = contrast_pct(words_hinge$fit,
+                                        hinge_weights(words_hinge, "log_words", 400, 1000))
+)
+
+data.frame(Change = names(recs),
+           `Change in shares (%)` = sapply(recs, `[`, 1),
+           `95% CI` = sapply(recs, fmt_ci),
+           check.names = FALSE, row.names = NULL) |>
+  knitr::kable()
+```
+
+* Weekend posting and cutting self-links from 3 to 1 have the largest effects,
+  both around 30%
+* Every interval is above 0
 
 \newpage
 
@@ -549,7 +612,7 @@ smooth_check(NULL, model_data$num_imgs, "Images (log scale)", "Images")
 | Feature | What happens as it increases | Recommendation |
 |:--|:--|:--|
 | Word count | Little change under 500 words, then steady gains | Avoid very short articles. Longer doesn't hurt |
-| Links to other sites | No gain up to about 7, then steady gains | More outside links help past about 7 |
+| All links | No gain up to about 7, then steady gains | More links help past about 7 |
 | Self-links | Peaks at 1, then falls | Link to 1 of the site's own stories. Avoid 3 or more |
 | Videos | Gains up to 2, then flat | Use 1 or 2 videos |
 | Images | No consistent pattern | No clear best number |
