@@ -1,0 +1,307 @@
+---
+title: "Drivers of Social Media Shares for Tech Articles"
+subtitle: "Client: Professor Glosemeyer"
+author: "Group 3: Bisola Adeleke, Austin Dinh, Yunsu Han, Qi Yao"
+output: pdf_document
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE,
+                      fig.align = "center", out.width = "80%")
+```
+
+\newpage
+**Can change structure; I just based off our final slides
+
+# 1. Introduction and Data
+
+## 1.1 Background and Objectives
+
+## 1.2 Dataset Overview
+
+## 1.3 Data Cleaning
+
+\newpage
+**Can change structure; I just based off our final slides
+
+# 2. Exploratory Analysis
+
+## 2.1 How Tech Articles Are Shared
+
+## 2.2 A Typical Tech Article
+
+## 2.3 Publishing Day
+
+## 2.4 Videos and Images
+
+## 2.5 Length and Links
+
+## 2.6 Tone and Headlines
+
+\newpage
+**Can change structure; I just based off our final slides
+
+# 3. Methods
+
+## 3.1 Modeling Log Shares
+
+## 3.2 Linear Regression
+
+## 3.3 Random Forest
+
+## 3.4 Checking the Models
+
+\newpage
+
+# 4. Key Drivers of Shares
+
+We estimated each factor's effect on shares with the other factors held fixed, using all 7,325 tech articles. Each effect has a 95% confidence interval, and an interval that doesn't include zero means the effect is unlikely to be chance. Predicted shares are for a typical tech article, posted on a weekday with no video and with the median value of everything else (about 400 words, 7 links and 3 links to the site's own stories). The model predicts about 1,640 shares for it.
+
+## 4.1 Which Factors Matter Most
+
+Factors an editor controls are choices made when writing or scheduling an article, such as its length, publishing day, videos and links. The regression also adjusts for factors outside the editor's control, like how popular the article's keywords have been in the past, so their effects aren't credited to the editor's choices.
+
+Of the controllable factors, weekend posting and video matter most (Table 4.1 and Figure 4.1). Posting on a weekend raises a typical article's predicted shares from about 1,640 to 2,200, one video raises them to about 1,930 and two videos to about 2,160. No interval in Table 4.1 includes zero.
+
+Table 4.1. Change in shares for each factor an editor controls, with everything else held fixed.
+
+| Change | Change in Shares | 95% Confidence Interval |
+|:------------------------------------------|---------:|:---------------|
+| Weekend instead of weekday | 34% | 27% to 42% |
+| One video instead of none | 17% | 12% to 23% |
+| Two or more videos instead of none | 30% | 20% to 40% |
+| Twice as many words | 7% | 5% to 9% |
+| Twice as many links | 8% | 5% to 11% |
+| Twice as many links to the site's own stories | -11% | -13% to -8% |
+| Article tone 0.1 more positive | -5.5% | -8% to -3% |
+| Opinion (subjectivity) 0.1 higher | 4% | 1% to 7% |
+| Headline tone 0.1 more positive | 1.3% | 0.5% to 2.1% |
+
+```{r effects-chart}
+knitr::include_graphics("../figures/models/effects-chart-1.pdf")
+```
+
+Figure 4.1. Change in shares for each factor an editor controls. Every bar is blue because each factor is within the site's control. Black lines are 95% confidence intervals.
+
+The random forest ranks factors by how much worse its predictions get without each one (Figure 4.2). Past keyword popularity, which the site can't control, ranks first. The next four are word count, weekend posting, number of links and word variety, all of which the site controls. Video ranks lower here than in the regression because most articles have none.
+
+```{r importance}
+knitr::include_graphics("../figures/models/importance-plain-1.pdf")
+```
+
+Figure 4.2. The ten most important factors in the random forest. Blue factors are within the site's control and grey ones describe the topic and timing.
+
+## 4.2 Publishing Day
+
+Weekend articles get about 34% more shares than weekday articles, the largest effect of any controllable factor, yet only 13% of tech articles go up on a weekend. Separate effects for each day fit no better than the weekday and weekend split.
+
+## 4.3 Videos and Images
+
+One video adds about 17% to shares and two add about 30% (Figure 4.3, left), taking a typical article from about 1,640 shares to 1,930 or 2,160. Articles with three or more videos do no better than those with two, though only 2% of tech articles have that many. Most tech articles (72%) have no video.
+
+```{r visual-bars, fig.show = "hold", out.width = "49%", fig.align = "default"}
+knitr::include_graphics(c("../figures/optimal/visual-bars-1.pdf",
+                          "../figures/optimal/visual-bars-2.pdf"))
+```
+
+Figure 4.3. Predicted shares for a typical article by number of videos (left) and images (right). Blue marks the best group. The image chart has no blue bar because no count stands out.
+
+Image count shows no clear pattern (Figure 4.3, right). A few counts do better than one image, but in no order, and the two highest (3 and 4 to 5 images) have fewer than 400 articles between them. There is no best number of images to recommend.
+
+## 4.4 Article Length
+
+Below about 500 words, length makes no clear difference. Past 500, each doubling in length adds about 12% (Figure 4.4), so taking a typical 400-word article to 1,000 words adds about 13%. Shares don't fall anywhere up to 2,500 words, and 59% of tech articles are under 500.
+
+```{r words-zones, out.width = "70%"}
+knitr::include_graphics("../figures/optimal/words-zones-1.pdf")
+```
+
+Figure 4.4. Predicted shares for a typical article by word count. The shaded area is below 500 words.
+
+## 4.5 Links
+
+Links have a similar threshold (Figure 4.5). Up to 7 links, adding more brings no clear gain. Past 7, each doubling adds about 18%, so going from 7 to 15 links takes a typical article from about 1,540 to 1,820 shares. Shares don't fall anywhere up to 40 links, and 55% of tech articles have 7 or fewer. Links to the site's own stories are held fixed, so the gain comes from links elsewhere.
+
+```{r links-zones, out.width = "70%"}
+knitr::include_graphics("../figures/optimal/links-zones-1.pdf")
+```
+
+Figure 4.5. Predicted shares for a typical article by number of links. The shaded area is below 7 links.
+
+## 4.6 Links to the Site's Own Stories
+
+For links to the site's own stories (self-links), one is best (Figure 4.6, left). A typical article with one self-link gets about 2,060 shares, compared with 1,720 with none, 1,570 with three and 1,360 with 11 or more, and every other count does significantly worse than one. Cutting from three self-links to one adds about 32%. Only 9% of tech articles have exactly one, while 66% have three or more.
+
+```{r self-bars, fig.show = "hold", out.width = "49%", fig.align = "default"}
+knitr::include_graphics(c("../figures/optimal/self-bars-1.pdf",
+                          "../figures/optimal/self-bars-2.pdf"))
+```
+
+Figure 4.6. Predicted shares for a typical article by number of self-links (left) and the share of tech articles with each count (right). Blue marks one self-link.
+
+\newpage
+**Can change structure; I just based off our final slides
+
+# 5. Tone and Headlines
+
+## 5.1 Article Tone
+
+## 5.2 Headlines
+
+\newpage
+**Can change structure; I just based off our final slides
+
+# 6. Recommendations and Conclusions
+
+## 6.1 Recommendations
+
+## 6.2 Limitations
+
+## 6.3 Next Steps
+
+
+# References
+
+- Fernandes, K., Vinagre, P. and Cortez, P. (2015), "A Proactive Intelligent Decision Support System for Predicting the Popularity of Online News", https://doi.org/10.1007/978-3-319-23485-4_53
+- UCI Machine Learning Repository, Online News Popularity dataset, https://archive.ics.uci.edu/dataset/332/online+news+popularity
+
+\newpage
+
+# Appendix A. Variables
+
+Table A.1. Candidate variables for the regression.
+
+| Column | Description | Type |
+|:----------------------------|:------------------------------------------|:--------------|
+| `shares` | Total social media shares (modeled as log shares) | Outcome |
+| `weekend` | Published on Saturday or Sunday | Controllable |
+| `vid_group` | Number of videos (0, 1 or 2+) | Controllable |
+| `img_group` | Number of images (0, 1, 2-3, 4-10 or 11+) | Controllable |
+| `n_tokens_content` | Words in the article (as log(x + 1)) | Controllable |
+| `n_tokens_title` | Words in the headline | Controllable |
+| `num_hrefs` | All links in the article (as log(x + 1)) | Controllable |
+| `num_self_hrefs` | Links to the site's own stories (as log(x + 1)) | Controllable |
+| `num_keywords` | Number of keywords tagged on the article | Controllable |
+| `average_token_length` | Average characters per word | Controllable |
+| `n_non_stop_unique_tokens` | Word variety (share of distinct non-stop words) | Controllable |
+| `global_sentiment_polarity` | Article tone from -1 (negative) to 1 (positive) | Controllable |
+| `global_subjectivity` | Article subjectivity from 0 (factual) to 1 (opinion) | Controllable |
+| `global_rate_positive_words` | Share of words that are positive | Controllable |
+| `global_rate_negative_words` | Share of words that are negative | Controllable |
+| `avg_positive_polarity` | Average polarity of the positive words | Controllable |
+| `avg_negative_polarity` | Average polarity of the negative words | Controllable |
+| `title_sentiment_polarity` | Headline tone from -1 to 1 | Controllable |
+| `title_subjectivity` | Headline subjectivity from 0 to 1 | Controllable |
+| `kw_avg_avg` | Average past shares of articles with the same keywords (as log(x + 1)) | Uncontrollable |
+| `self_reference_avg_shares` | Average past shares of the site's stories the article links to (as log(x + 1)) | Uncontrollable |
+| `LDA_00` to `LDA_03` | Share of the article's text that fits each of four unnamed topics (from LDA topic modeling) | Uncontrollable |
+| `quarter` | Calendar quarter of the URL date from 2013 Q1 (January to March) to 2014 Q4 (October to December) | Uncontrollable |
+
+We didn't use the URL because it only identifies the article, or the six channel columns and `n_non_stop_words`, which are the same for every tech article. `timedelta` and the weekday columns were replaced by quarter and weekend, and the other unused columns nearly repeat a variable above, which would cause collinearity. The fifth topic score `LDA_04` was left out because the five scores add to 1 for every article, so it is fully determined by the other four.
+
+# Appendix B. Publish Date Check
+
+For 19% of tech articles, the dataset's weekday is 1 to 5 days later than the date in the article's URL. We used the dataset's weekday, which the client chose. Using the URL date instead lowers the weekend effect from 34% to 26%, with a 95% confidence interval of 19% to 33%.
+
+# Appendix C. Choosing the Model
+
+Box-Cox on the full model gives $\lambda = -0.24$, with a 95% confidence interval of -0.26 to -0.23 (Figure C.1). Raw shares need a transformation, and we used log shares because $\lambda = 0$ is close and makes each coefficient a percentage change.
+
+```{r boxcox, out.width = "55%"}
+knitr::include_graphics("../figures/models/boxcox-1.pdf")
+```
+
+Figure C.1. Box-Cox log-likelihood for the full model. Dotted lines mark the best $\lambda$ and its 95% confidence interval.
+
+Backward elimination from the 25 variables in Table A.1 kept 11 variables under BIC and 18 under AIC (Table C.1). We chose the BIC model (Table C.2) because it fits nearly as well as the AIC model, with adjusted $R^2$ of 0.083 against 0.086, and with 11 variables instead of 18 it is easier to interpret.
+
+Table C.1. Fit of the full model and the two selected models.
+
+| Model | Factors | Terms | Adjusted $R^2$ | AIC | BIC |
+|:------|------:|------:|------:|------:|------:|
+| Full | 25 | 35 | 0.085 | 17,127 | 17,382 |
+| AIC | 18 | 28 | 0.086 | 17,116 | 17,323 |
+| BIC (final) | 11 | 18 | 0.083 | 17,132 | 17,270 |
+
+Table C.2. Coefficients of the final model, with log shares as the response. Seven quarter indicators, each compared with 2013 Q1, are not shown.
+
+| Term | Estimate | Std. Error | 95% Confidence Interval | p-value |
+|:-------------------------------|------:|------:|:-----------------|------:|
+| Intercept | 5.712 | 0.157 | 5.405 to 6.019 | < 0.001 |
+| Weekend | 0.293 | 0.028 | 0.239 to 0.348 | < 0.001 |
+| One video | 0.161 | 0.023 | 0.116 to 0.206 | < 0.001 |
+| Two or more videos | 0.260 | 0.038 | 0.185 to 0.334 | < 0.001 |
+| log(words + 1) | 0.096 | 0.015 | 0.067 to 0.126 | < 0.001 |
+| log(links + 1) | 0.109 | 0.020 | 0.071 to 0.148 | < 0.001 |
+| log(self-links + 1) | -0.161 | 0.018 | -0.197 to -0.125 | < 0.001 |
+| Article tone | -0.563 | 0.129 | -0.816 to -0.310 | < 0.001 |
+| Subjectivity | 0.405 | 0.136 | 0.139 to 0.671 | 0.0028 |
+| Headline tone | 0.127 | 0.040 | 0.049 to 0.206 | 0.0014 |
+| log(keyword popularity + 1) | 0.127 | 0.016 | 0.096 to 0.159 | < 0.001 |
+| log(linked story popularity + 1) | 0.043 | 0.004 | 0.035 to 0.051 | < 0.001 |
+
+Because the final model uses log(x + 1) for word count, links and self-links, each extra word or link changes shares a little less than the one before and always in the same direction, so it can't show a threshold where more starts to help or a peak where more starts to hurt. To check for these, we refit the model three other ways for each count (Table C.3). A breakpoint lets the slope change once, at whichever count fits best. A spline is a smooth curve that can bend in several places, with its flexibility chosen by cross-validation. Groups give each range of counts its own estimate. Because each breakpoint was picked as the best of many, its p-value is somewhat smaller than it should be. Table C.4 gives the self-link group estimates.
+
+Table C.3. Flexible shapes compared with the final model. Negative changes in AIC and BIC mean a better fit.
+
+| Factor | Shape | Extra Terms | AIC Change | BIC Change | p-value |
+|:------------|:------------------------|------:|------:|------:|------:|
+| Word count | Breakpoint at 500 | 1 | -5.5 | 1.4 | 0.0063 |
+| Word count | Spline (4 df) | 3 | -4.3 | 16.4 | 0.016 |
+| Links | Breakpoint at 7 | 1 | -37.9 | -31.0 | < 0.001 |
+| Links | Spline (2 df) | 1 | -40.4 | -33.5 | < 0.001 |
+| Self-links | Spline (4 df) | 3 | -41.3 | -20.6 | < 0.001 |
+| Self-links | Groups | 5 | -16.2 | 18.3 | < 0.001 |
+
+Table C.4. Self-links compared with one self-link (695 articles).
+
+| Self-Links | Articles | Change in Shares | 95% Confidence Interval |
+|:------|------:|------:|:----------------|
+| 0 | 644 | -16.6% | -24.9% to -7.5% |
+| 2 | 1,142 | -12.2% | -18.6% to -5.4% |
+| 3 | 1,220 | -24.1% | -29.6% to -18.1% |
+| 4-5 | 1,720 | -24.8% | -30.2% to -19.1% |
+| 6-10 | 1,368 | -29.0% | -34.4% to -23.2% |
+| 11+ | 536 | -34.0% | -40.6% to -26.7% |
+
+# Appendix D. Diagnostics
+
+Figure D.1 shows the residual plots for the full model. Residuals center on zero with no curve, and the scale-location trend is nearly flat. The Q-Q plot has heavier tails than a normal distribution, mostly at the top, from a few viral articles. The Breusch-Pagan test rejects constant variance (BP = 171.2, p < 0.001), which leaves the estimates unbiased but makes p-values somewhat too small. We list this as a limitation instead of correcting for it.
+
+```{r diagnostics, out.width = "60%"}
+knitr::include_graphics("../figures/models/diagnostics-1.pdf")
+```
+
+Figure D.1. Residual plots for the full model.
+
+There are 147 high-leverage articles ($h_i > 2p/n$, 2% of the data) and 5 outliers after a Bonferroni correction. The largest Cook's distance is 0.011, so no single article changes the fit much, and we kept every article. The final model gives the same picture, with BP = 152.9 and a largest Cook's distance of 0.022.
+
+# Appendix E. Other Models Tried
+
+Each model below changes one part of the final model and was compared with it by a partial F test and BIC.
+
+- Adding image count back, as log(images + 1), did not improve the fit (p = 0.81).
+- Ten image groups improved the fit slightly (p = 0.0023) but raised BIC by 54, and the group estimates follow no order (Table E.1).
+- Splitting the "two or more videos" group into 2, 3 to 5, and 6 or more did not improve the fit (p = 0.82).
+- A natural spline for word count raised BIC by 16 and fit no better than the 500-word breakpoint.
+- A second word-count breakpoint, at 1,250 words, was not significant (p = 0.25).
+
+Table E.1. Image groups compared with one image (3,243 articles), added to the final model.
+
+| Images | Articles | Change in Shares | 95% Confidence Interval |
+|:------|------:|------:|:----------------|
+| 0 | 1,164 | 7.6% | 1.7% to 13.8% |
+| 2 | 685 | -0.4% | -7.1% to 6.7% |
+| 3 | 219 | 14.1% | 2.1% to 27.4% |
+| 4-5 | 176 | 15.8% | 2.5% to 30.9% |
+| 6-10 | 624 | 0.1% | -6.7% to 7.4% |
+| 11-15 | 624 | 10.4% | 2.6% to 18.7% |
+| 16-20 | 263 | 0.2% | -9.7% to 11.3% |
+| 21-30 | 214 | -4.1% | -14.4% to 7.6% |
+| 31+ | 113 | -5.4% | -19.1% to 10.6% |
+
+# Appendix F. Individual Contributions
+
+# Appendix G. Code
+
+All code is in `tech_article_shares.R`, which includes the data cleaning, exploratory analysis, regression, random forest and threshold tests in this report.
