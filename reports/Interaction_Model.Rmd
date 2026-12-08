@@ -1,0 +1,266 @@
+---
+title: "Consulting_Prj"
+author: "Bisola"
+date: "2026-10-07"
+output:
+  pdf_document: default
+  html_document: default
+---
+
+```{r}
+#load dataset
+library(readr)
+consult <- read_csv("Group3Data.csv")
+View(consult)
+
+#check data channel via tech only
+table(consult$data_channel_is_tech)
+
+
+#Only 7346 obs came from tech out of 39,644 users/clients
+#18.5% of the sample represented
+
+
+#let new dataset contain only tech data by filtering
+library(dplyr)
+consult_tech <- consult %>%
+  filter(data_channel_is_tech == 1)
+
+
+```
+
+
+
+```{r}
+#-----------------------------------------------------------
+
+#combining weekdays into 1 variable
+table(consult_tech$weekday_is_monday)
+
+library(dplyr)
+consult_tech <- consult_tech %>%
+  mutate(
+    weekday = case_when(
+      weekday_is_monday == 1 ~ "Mon",
+      weekday_is_tuesday == 1 ~ "Tue",
+      weekday_is_wednesday == 1 ~ "Wed",
+      weekday_is_thursday == 1 ~ "Thur",
+      weekday_is_friday == 1 ~ "Fri",
+      weekday_is_saturday == 1 ~ "Sat",
+      weekday_is_sunday == 1 ~ "Sun",
+      TRUE ~ NA_character_
+    )
+  )
+
+
+#make it a factor and order it
+consult_tech$weekday <- factor(
+  consult_tech$weekday,
+  levels = c(
+    "Mon", "Tue", "Wed", "Thur",
+    "Fri", "Sat", "Sun"
+  )
+)
+
+
+
+#see distribution
+table(consult_tech$weekday)
+
+```
+
+
+
+
+```{r}
+#-----------------------------------------
+
+#log transformation of shares (outcome variable)
+consult_tech <- consult_tech %>%
+  mutate(log_shares = log1p(shares))
+
+
+
+
+
+
+
+#interaction between weekday and num of images
+# Set Sunday as the reference category
+consult_tech$weekday <- relevel(
+  factor(consult_tech$weekday),
+  ref = "Sun"
+)
+
+# Fit interaction model
+model_interaction2 <- lm(
+  log_shares ~ weekday * num_imgs +
+    n_tokens_content + num_hrefs +
+    num_videos + num_keywords +
+    title_sentiment_polarity + global_subjectivity,
+  data = consult_tech
+)
+
+# View results
+summary(model_interaction2)
+
+
+
+
+#the relationship between the number of images and article shares varies by 
+#publication day. Compared with Sunday, the association was significantly more
+#positive on Tuesday, Wednesday, Thursday, and Friday.
+
+
+
+
+
+
+
+
+#Interaction visualization
+
+library(ggplot2)
+library(ggeffects)
+
+# 1. Fit interaction model
+model_interaction2 <- lm(
+  log_shares ~ weekday * num_imgs +
+    n_tokens_content + num_hrefs +
+    num_videos + num_keywords +
+    title_sentiment_polarity + global_subjectivity,
+  data = consult_tech
+)
+
+summary(model_interaction2)
+
+# 2. Generate predicted values
+pred2 <- as.data.frame(
+  ggpredict(
+    model_interaction2,
+    terms = c("num_imgs [0:20]", "weekday")
+  )
+)
+
+# 3. Set publication day order
+day_order <- c(
+  "Mon", "Tue", "Wed", "Thur",
+  "Fri", "Sat", "Sun"
+)
+
+pred2$group <- factor(
+  pred2$group,
+  levels = day_order
+)
+
+# 4. Define colors
+day_colors <- c(
+  "Mon"  = "#2166AC",
+  "Tue"  = "#D95F02",
+  "Wed"  = "#238B45",
+  "Thur" = "#984EA3",
+  "Fri"  = "#E7298A",
+  "Sat"  = "#A6761D",
+  "Sun"  = "#333333"
+)
+
+# 5. Create interaction plot without confidence intervals
+interaction_plot <- ggplot(
+  pred2,
+  aes(
+    x = x,
+    y = predicted,
+    color = group,
+    group = group
+  )
+) +
+  geom_line(linewidth = 1.2) +
+
+  scale_color_manual(
+    values = day_colors,
+    breaks = day_order,
+    drop = FALSE
+  ) +
+
+  # X-axis
+  scale_x_continuous(
+    breaks = seq(0, 20, by = 2),
+    expand = expansion(mult = c(0, 0.02))
+  ) +
+
+  # Y-axis
+  scale_y_continuous(
+    breaks = seq(7.0, 8.2, by = 0.2),
+    expand = expansion(mult = c(0, 0))
+  ) +
+
+  coord_cartesian(
+    xlim = c(0, 20),
+    ylim = c(7.0, 8.2)
+  ) +
+
+  # Labels
+  labs(
+    title = "Interaction Between Publication Day and Images",
+    x = "Number of Images",
+    y = "Predicted Log(1 + Shares)",
+    color = NULL
+  ) +
+
+  # Single-row legend
+  guides(
+    color = guide_legend(
+      nrow = 1,
+      byrow = TRUE
+    )
+  ) +
+
+  theme_classic(base_size = 12) +
+
+  theme(
+    axis.line = element_line(
+      color = "black",
+      linewidth = 0.8
+    ),
+    axis.ticks = element_line(
+      color = "black",
+      linewidth = 0.6
+    ),
+    axis.text = element_text(
+      color = "black",
+      size = 11
+    ),
+    axis.title = element_text(
+      color = "black",
+      size = 12
+    ),
+    plot.title = element_text(
+      face = "bold",
+      size = 14,
+      hjust = 0.5
+    ),
+    legend.position = "bottom",
+    legend.direction = "horizontal",
+    legend.text = element_text(size = 10),
+    legend.key.width = grid::unit(0.8, "cm"),
+    legend.spacing.x = grid::unit(0.1, "cm"),
+    plot.margin = margin(10, 15, 10, 15)
+  )
+
+# 6. Display plot
+print(interaction_plot)
+
+# 7. Save high-resolution plot
+ggsave(
+  filename = "weekday_images_interaction.png",
+  plot = interaction_plot,
+  width = 12,
+  height = 6,
+  dpi = 300,
+  bg = "white"
+)
+
+```
+
+
+
