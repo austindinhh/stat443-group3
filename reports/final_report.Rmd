@@ -82,7 +82,7 @@ $R^2$ is the share of the variation in shares that a model explains. An $R^2$ of
 
 On articles held out for testing, the regression explains about 8% of the variation in log shares and the random forest about 14%. Most of what makes one article more shared than another, such as the news itself or the time of day, isn't in the data. The models still answer the client's questions, since they show which factors matter for a typical article and by how much, but they can't predict which article will go viral.
 
-We also checked the regression's assumptions. A few viral articles get far more shares than the model expects, and the model's misses are larger for some articles than for others. This doesn't change the estimated effects, but their confidence intervals may be slightly off, which we list as a limitation. No single article changes the results, so we kept every article (see Appendix D for details).
+We also checked the regression's assumptions. A few viral articles get far more shares than the model expects, and the model's misses are larger for some articles than for others. This doesn't change the estimated effects, but their confidence intervals may be slightly off, which we list as a limitation. No single article changes the results, so we kept every article (see Appendix E for details).
 
 \newpage
 
@@ -293,9 +293,13 @@ The typical article in Section 4 is a weekday article with no video, one image, 
 
 The final model and the random forest were fit on a random 80% of articles and tested on the other 20% (test $R^2$ 0.079 and 0.138). Forest importance measures how much prediction error grows when a variable's values are shuffled. It is a scaled score rather than a percent, so it only ranks the factors.
 
-Since log(x + 1) can't show a threshold or a peak, we refit each count with a breakpoint (a linear spline with one knot), a natural spline (degrees of freedom chosen by cross-validation) or groups. Breakpoint p-values are somewhat too small, since we tried many cut points and kept the best one. Each refit predicts slightly fewer shares for the typical article (1,540 to 1,600) than the final model's 1,640. To keep one number for the typical article throughout Section 4, Figures 4.4 to 4.7 multiply each refit's predictions by a constant that brings the typical article to 1,640, which leaves every percent change the same.
+# Appendix D. Supporting Models
 
-Table C.4. Flexible shapes compared with the final model. Negative changes in AIC and BIC mean a better fit.
+Each model below changes one part of the final model to check a pattern reported in Section 4.
+
+The final model's log(x + 1) terms for word count, links and self-links can't show a threshold or a peak, so we refit each count with a breakpoint (a linear spline with one knot), a natural spline (degrees of freedom chosen by cross-validation) or groups. Breakpoint p-values are somewhat too small, since we tried many cut points and kept the best one. Each refit predicts slightly fewer shares for the typical article (1,540 to 1,600) than the final model's 1,640. To keep one number for the typical article throughout Section 4, Figures 4.4 to 4.7 multiply each refit's predictions by a constant that brings the typical article to 1,640, which leaves every percent change the same.
+
+Table D.1. Flexible shapes compared with the final model. Negative changes in AIC and BIC mean a better fit.
 
 | Factor | Shape | Extra Terms | AIC Change | BIC Change | p-value |
 |:------------|:------------------------|------:|------:|------:|------:|
@@ -308,7 +312,7 @@ Table C.4. Flexible shapes compared with the final model. Negative changes in AI
 
 Links clearly bend at 7. The 500-word breakpoint improves AIC but not BIC, so it is weaker evidence.
 
-Table C.5. Change in shares per doubling below and above each breakpoint.
+Table D.2. Change in shares per doubling below and above each breakpoint.
 
 | Count | Breakpoint | Below | Above |
 |:------|------:|:----------------|:----------------|
@@ -317,7 +321,7 @@ Table C.5. Change in shares per doubling below and above each breakpoint.
 
 For self-links, BIC prefers the spline, which also peaks at one, but we report the groups because they are easier to read.
 
-Table C.6. Self-links compared with one self-link (695 articles).
+Table D.3. Self-links compared with one self-link (695 articles).
 
 | Self-Links | Articles | Change in Shares | 95% Confidence Interval |
 |:------|------:|------:|:----------------|
@@ -334,30 +338,30 @@ For images by day (Section 4.2), we replaced weekend with the seven days, each w
 knitr::include_graphics("../figures/models/images-by-day-interaction-1.pdf")
 ```
 
-Figure C.2. Change in shares for each extra image, by day published, from the model with a separate image slope for each day. Black lines are 95% confidence intervals.
+Figure D.1. Change in shares for each extra image, by day published, from the model with a separate image slope for each day. Black lines are 95% confidence intervals.
 
-# Appendix D. Diagnostics
+# Appendix E. Diagnostics
 
-The final model's residuals center on zero with no curve, and the Q-Q plot has a heavy upper tail from a few viral articles (Figure D.1). The Breusch-Pagan test rejects constant variance (BP = 152.9, p < 0.001), though with 7,325 articles it picks up small differences, and the scale-location plot is nearly flat. Unequal variance doesn't bias the estimates, but the standard errors assume one variance for every article, so the intervals may be slightly off. The log of shares is already the usual fix, and weighted least squares needs known variances we don't have, so we kept the model.
+The final model's residuals center on zero with no curve, and the Q-Q plot has a heavy upper tail from a few viral articles (Figure E.1). The Breusch-Pagan test rejects constant variance (BP = 152.9, p < 0.001), though with 7,325 articles it picks up small differences, and the scale-location plot is nearly flat. Unequal variance doesn't bias the estimates, but the standard errors assume one variance for every article, so the intervals may be slightly off. The log of shares is already the usual fix, and weighted least squares needs known variances we don't have, so we kept the model.
 
 ```{r diagnostics, out.width = "75%"}
 knitr::include_graphics("../figures/models/diagnostics-1.pdf")
 ```
 
-Figure D.1. Residual plots for the final model.
+Figure E.1. Residual plots for the final model.
 
 There are 141 high-leverage articles ($h_i > 2p/n$) and 5 Bonferroni outliers, but the largest Cook's distance is 0.022, far below 1, so we kept every article.
 
-# Appendix E. Other Models Tried
+# Appendix F. Other Models Tried
 
 Each model below changes one part of the final model and was compared with it by a partial F test and BIC.
 
 - Adding image count back, as log(images + 1), did not improve the fit (p = 0.81).
-- Ten image groups improved the fit slightly (p = 0.0023) but raised BIC by 54. The estimates go up and down with no steady trend as image count rises (for example, +16% for 4 to 5 images, 0% for 6 to 10 and +10% for 11 to 15), so we didn't keep them (Table E.1).
+- Ten image groups improved the fit slightly (p = 0.0023) but raised BIC by 54. The estimates go up and down with no steady trend as image count rises (for example, +16% for 4 to 5 images, 0% for 6 to 10 and +10% for 11 to 15), so we didn't keep them (Table F.1).
 - Splitting the "two or more videos" group into 2, 3 to 5, and 6 or more did not improve the fit (p = 0.82).
 - A second word-count breakpoint, at 1,250 words, was not significant (p = 0.25).
 
-Table E.1. Image groups compared with one image (3,243 articles), added to the final model.
+Table F.1. Image groups compared with one image (3,243 articles), added to the final model.
 
 | Images | Articles | Change in Shares | 95% Confidence Interval |
 |:------|------:|------:|:----------------|
@@ -371,8 +375,8 @@ Table E.1. Image groups compared with one image (3,243 articles), added to the f
 | 21-30 | 214 | -4.1% | -14.4% to 7.6% |
 | 31+ | 113 | -5.4% | -19.1% to 10.6% |
 
-# Appendix F. Individual Contributions
+# Appendix G. Individual Contributions
 
-# Appendix G. Code
+# Appendix H. Code
 
 All code for our final report is in `tech_article_shares.R`.
