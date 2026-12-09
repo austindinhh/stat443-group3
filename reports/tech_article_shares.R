@@ -41,6 +41,16 @@ cleaning_counts <- function(d) {
 }
 cbind(all = cleaning_counts(raw), tech = cleaning_counts(filter(raw, data_channel_is_tech == 1)))
 
+raw <- mutate(raw, channel = case_when(
+  data_channel_is_tech == 1 ~ "Tech",
+  data_channel_is_lifestyle == 1 ~ "Lifestyle",
+  data_channel_is_entertainment == 1 ~ "Entertainment",
+  data_channel_is_bus == 1 ~ "Business",
+  data_channel_is_socmed == 1 ~ "Social media",
+  data_channel_is_world == 1 ~ "World",
+  TRUE ~ "No category"
+))
+
 day_names <- c("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 weekday_cols <- grep("^weekday_is_", names(raw), value = TRUE)
 
@@ -57,15 +67,6 @@ news <- raw |>
                      levels = c("Weekday", "Weekend")),
     url_is_weekend = as.integer(url_day >= 6),
     quarter = paste(format(url_date, "%Y"), quarters(url_date)),
-    channel = case_when(
-      data_channel_is_tech == 1 ~ "Tech",
-      data_channel_is_lifestyle == 1 ~ "Lifestyle",
-      data_channel_is_entertainment == 1 ~ "Entertainment",
-      data_channel_is_bus == 1 ~ "Business",
-      data_channel_is_socmed == 1 ~ "Social media",
-      data_channel_is_world == 1 ~ "World",
-      TRUE ~ "Other"
-    ),
     log_shares = log(shares),
     img_group = cut(num_imgs, c(-Inf, 0, 1, 3, 10, Inf),
                     labels = c("0", "1", "2-3", "4-10", "11+")),
@@ -92,6 +93,16 @@ mean(tech$date_shift > 0)
 save_eda <- function(plot, name) {
   ggsave(paste0("figures/eda/", name, "-1.pdf"), plot, width = 7, height = 3.3)
 }
+
+p <- count(raw, channel) |>
+  mutate(channel = reorder(channel, n)) |>
+  ggplot(aes(n, channel, fill = channel == "Tech")) +
+  geom_col(width = 0.7) +
+  geom_text(aes(label = comma_fmt(n)), hjust = -0.15, size = 3.2) +
+  scale_fill_manual(values = c(`TRUE` = "steelblue", `FALSE` = "grey75"), guide = "none") +
+  scale_x_continuous(labels = comma_fmt, expand = expansion(mult = c(0, 0.12))) +
+  labs(x = "Number of articles", y = NULL, title = "Tech is the second-largest category")
+ggsave("figures/eda/channels-1.pdf", p, width = 7, height = 2.6)
 
 plot_median_by <- function(data, group_var, xlab, title) {
   data |>
