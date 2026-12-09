@@ -11,15 +11,57 @@ knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE,
 ```
 
 \newpage
-**Can change structure; I just based off our final slides
-
 # 1. Introduction and Data
 
 ## 1.1 Background and Objectives
 
+Our client is a media company that runs a news website with a technology section. The client wants to understand what makes technology articles more shareable on social media, since the number of shares is one of the main measures of how an article performs. Knowing which factors go with more shares can help the client make better decisions about what to write and when to publish it.
+
+The main objective of our analysis is to identify which article characteristics go with more shares, estimate how much each factor matters and turn the results into recommendations. We look at when an article is published (whether some days of the week get more shares), what it contains (the number of images, videos, links and words) and its tone (how positive or negative the article and its headline are).
+
 ## 1.2 Dataset Overview
 
+The data come from the Online News Popularity Dataset in the UCI Machine Learning Repository. The original dataset has 39,644 articles published on the client's site between 2013 and 2014, with 61 columns describing each article's content, publication timing, tone and social media shares.
+
+The articles cover several categories, including world news, technology, entertainment, business, social media and lifestyle. Technology is the second-largest category, with 7,346 articles, or about 18.5% of the dataset (Figure 1.1). Since our client is interested in technology articles, we focus our analysis on this category.
+
+```{r channels, out.width = "85%"}
+knitr::include_graphics("../figures/eda/channels-1.pdf")
+```
+
+Figure 1.1. Number of articles by category in the original dataset. The blue bar is technology, the category we studied.
+
+The outcome in our analysis is the number of social media shares each article received, and Table 1.1 groups the main explanatory variables.
+
+Table 1.1. Main explanatory variables.
+
+| Category | Variables |
+|:-------------------|:--------------------------------------------------|
+| Content | Word count, number of images, number of videos |
+| Links | Links to other sites, links to the site's own stories |
+| Timing | Day of publication |
+| Tone | Article tone, subjectivity, headline tone |
+| Keyword popularity | Past shares of articles with the same keywords |
+
+Tone measures how positive or negative the article and its headline are, and subjectivity measures how much of the article is opinion rather than fact. Keyword popularity is how many shares earlier articles with the same keywords received, which helps account for topics that were already popular.
+
 ## 1.3 Data Cleaning
+
+We checked the dataset for articles without text, impossible values and missing values (Table 1.2). The original dataset had 1,181 articles with no text, including 21 technology articles. We removed them because measures such as word count and article tone mean little for an article with no written content. We also found one impossible value in the full dataset (an article whose share of unique words was above 1), but it was not a technology article. No blank (NaN) values were found.
+
+Some keyword columns use -1 as a placeholder for missing information. None of these columns are in our models, so we didn't remove articles just because they had this placeholder.
+
+Table 1.2. Summary of data cleaning.
+
+| Step | All Articles | Tech Articles |
+|:-------------------------|-----------:|-----------:|
+| Original data | 39,644 | 7,346 |
+| Articles with no text | 1,181 | 21 |
+| Impossible values | 1 | 0 |
+| Blank (NaN) values | 0 | 0 |
+| Total analyzed | 38,462 | 7,325 |
+
+Cleaning kept about 99.7% of the technology articles, and we used these 7,325 articles for the exploratory analysis and modeling.
 
 \newpage
 **Can change structure; I just based off our final slides
