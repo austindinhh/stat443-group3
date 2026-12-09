@@ -643,7 +643,7 @@ p <- ggplot(reg_demo, aes(x, y)) +
   labs(x = "Word count", y = "Shares") +
   theme_classic(base_size = 11) +
   theme(axis.text = element_blank(), axis.ticks = element_blank())
-ggsave("figures/models/regression-concept.pdf", p, width = 4, height = 3)
+ggsave("figures/models/linear-regression-conceptual.pdf", p, width = 4, height = 3)
 
 # Three small trees, each with one highlighted path, feeding an average
 tree_nodes <- data.frame(x = c(0, -1, 1, -1.5, -0.5, 0.5, 1.5), y = c(2, 1, 1, 0, 0, 0, 0))
@@ -672,4 +672,4 @@ p <- ggplot() +
   scale_linewidth_manual(values = c(`TRUE` = 1, `FALSE` = 0.5), guide = "none") +
   coord_cartesian(ylim = c(-2, 2.3)) +
   theme_void()
-ggsave("figures/models/forest-concept.pdf", p, width = 7, height = 2.6)
+ggsave("figures/models/random-forest-conceptual.pdf", p, width = 7, height = 2.6)
