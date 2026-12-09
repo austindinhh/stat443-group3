@@ -1,7 +1,7 @@
 ---
-title: "Drivers of Social Media Shares for Tech Articles"
-subtitle: "Client: Professor Glosemeyer"
-author: "Group 3: Bisola Adeleke, Austin Dinh, Yunsu Han, Qi Yao"
+title: "\\huge Drivers of Social Media Shares for Tech Articles"
+subtitle: "\\Large Client: Professor Glosemeyer"
+author: "\\Large Group 3: Bisola Adeleke, Austin Dinh, Yunsu Han, Qi Yao"
 output: pdf_document
 ---
 
