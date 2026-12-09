@@ -369,6 +369,55 @@ unname(round(exp(predict(g_bic, both_days)), -1))
 g_url <- update(g_bic, . ~ . - weekend + url_is_weekend)
 pct_change(g_url, c(url_is_weekend = 1))
 
+# Images by day (seven days in place of weekend, with an image slope for each day)
+model_data$weekday_sun <- relevel(model_data$weekday, ref = "Sun")
+g_day <- update(g_bic, . ~ . - weekend + weekday_sun + num_imgs)
+g_int <- update(g_bic, . ~ . - weekend + weekday_sun * num_imgs)
+anova(g_day, g_int)
+summary(g_int)$coefficients[grep("num_imgs", names(coef(g_int))), ]
+
+image_slope <- function(day) {
+  a <- c(num_imgs = 1)
+  if (day != "Sun") a[paste0("weekday_sun", day, ":num_imgs")] <- 1
+  pct_change(g_int, a)
+}
+image_slopes <- data.frame(day = factor(day_names, levels = day_names),
+                           t(sapply(day_names, image_slope)))
+image_slopes
+
+p <- ggplot(image_slopes, aes(day, estimate)) +
+  geom_col(fill = "steelblue", width = 0.7) +
+  geom_errorbar(aes(ymin = lower, ymax = upper), width = 0.25, colour = "black") +
+  geom_hline(yintercept = 0, colour = "grey40") +
+  geom_text(aes(y = ifelse(estimate > 0, upper, lower), label = paste0(estimate, "%"),
+                vjust = ifelse(estimate > 0, -0.6, 1.6)), size = 3) +
+  scale_y_continuous(expand = expansion(mult = 0.15)) +
+  labs(x = "Day published", y = "Change in shares per extra image (%)",
+       title = "Only Sunday's drop is clearly below zero",
+       subtitle = "Bars are estimates. Black lines are 95% confidence intervals")
+ggsave("figures/models/images-by-day-interaction-1.pdf", p, width = 7, height = 3.5)
+
+img_lines <- expand.grid(num_imgs = 0:20, day = day_names)
+nd <- typical[rep(1, nrow(img_lines)), ]
+nd$num_imgs <- img_lines$num_imgs
+nd$weekday_sun <- img_lines$day
+img_lines$shares <- exp(predict(g_int, nd))
+
+p <- ggplot(img_lines, aes(num_imgs, shares, group = day, colour = day)) +
+  geom_line(aes(linewidth = day %in% c("Sat", "Sun", "Mon"))) +
+  geom_text(data = filter(img_lines, num_imgs == 0, day %in% c("Sat", "Sun", "Mon")),
+            aes(label = day), hjust = 1.3, size = 3, colour = "grey20") +
+  annotate("text", x = 10, y = min(img_lines$shares) * 0.96, label = "Tuesday to Friday",
+           size = 3, colour = "grey40") +
+  scale_linewidth_manual(values = c(`TRUE` = 1.2, `FALSE` = 0.8), guide = "none") +
+  scale_colour_manual(values = c(Sat = "steelblue", Sun = "steelblue", Mon = "steelblue",
+                                 Tue = "grey75", Wed = "grey75", Thu = "grey75",
+                                 Fri = "grey75"), guide = "none") +
+  scale_x_continuous(breaks = seq(0, 20, by = 5), expand = expansion(mult = c(0.08, 0.02))) +
+  scale_y_continuous(labels = comma_fmt, expand = expansion(mult = c(0.08, 0.05))) +
+  labs(x = "Number of images", y = "Predicted shares",
+       title = "More images go with fewer shares from Saturday to Monday")
+ggsave("figures/models/images-by-day-lines-1.pdf", p, width = 6.5, height = 3.6)
 
 # Testing thresholds and groups for count features
 
@@ -568,3 +617,59 @@ unname(round(shares_at(words_hinge$fit, "n_tokens_content", "log_words", c(500, 
 unname(round(shares_at(href_hinge$fit, "num_hrefs", "log_hrefs", c(7, 15, 40)), -1))
 round(self_shares$shares, -1)
 round(vid_shares$shares, -1)
+
+# Figures for the Methods section
+
+# Raw shares are cut at the 99th percentile so the bulk of articles is visible
+log_shares_plot <- rbind(
+  data.frame(scale = "Shares", value = tech$shares[tech$shares <= quantile(tech$shares, 0.99)]),
+  data.frame(scale = "Log shares", value = tech$log_shares)
+) |>
+  mutate(scale = factor(scale, levels = c("Shares", "Log shares")))
+p <- ggplot(log_shares_plot, aes(value, fill = scale)) +
+  geom_histogram(bins = 40, colour = "white", linewidth = 0.2) +
+  facet_wrap(~ scale, scales = "free") +
+  scale_fill_manual(values = c(Shares = "grey60", `Log shares` = "steelblue"), guide = "none") +
+  scale_x_continuous(labels = comma_fmt) +
+  scale_y_continuous(labels = comma_fmt, expand = expansion(mult = c(0, 0.05))) +
+  labs(x = NULL, y = "Number of articles", title = "Taking the log removes the right skew in shares")
+ggsave("figures/models/log-shares.pdf", p, width = 7, height = 3)
+
+set.seed(443)
+reg_demo <- data.frame(x = runif(30, 1, 10)) |> mutate(y = 2 + 0.6 * x + rnorm(30, sd = 0.9))
+p <- ggplot(reg_demo, aes(x, y)) +
+  geom_point(colour = "grey45", size = 2) +
+  geom_smooth(method = "lm", formula = y ~ x, se = FALSE, colour = "black", linewidth = 1) +
+  labs(x = "Word count", y = "Shares") +
+  theme_classic(base_size = 11) +
+  theme(axis.text = element_blank(), axis.ticks = element_blank())
+ggsave("figures/models/regression-concept.pdf", p, width = 4, height = 3)
+
+# Three small trees, each with one highlighted path, feeding an average
+tree_nodes <- data.frame(x = c(0, -1, 1, -1.5, -0.5, 0.5, 1.5), y = c(2, 1, 1, 0, 0, 0, 0))
+tree_edges <- data.frame(from = c(1, 1, 2, 2, 3, 3), to = c(2, 3, 4, 5, 6, 7))
+paths <- list(c(1, 3, 6), c(1, 2, 5), c(1, 3, 7))
+offsets <- c(0, 4.5, 11)
+
+nodes <- do.call(rbind, lapply(1:3, function(i) mutate(tree_nodes, x = x + offsets[i])))
+edges <- do.call(rbind, lapply(1:3, function(i) {
+  data.frame(x = tree_nodes$x[tree_edges$from] + offsets[i], y = tree_nodes$y[tree_edges$from],
+             xend = tree_nodes$x[tree_edges$to] + offsets[i], yend = tree_nodes$y[tree_edges$to],
+             on_path = tree_edges$from %in% paths[[i]] & tree_edges$to %in% paths[[i]])
+}))
+leaves <- data.frame(x = sapply(1:3, function(i) tree_nodes$x[paths[[i]][3]] + offsets[i]), y = 0)
+avg_x <- mean(offsets)
+
+p <- ggplot() +
+  geom_segment(data = edges, aes(x, y, xend = xend, yend = yend, colour = on_path,
+                                 linewidth = on_path)) +
+  geom_point(data = nodes, aes(x, y), shape = 21, fill = "white", size = 4, stroke = 1) +
+  geom_segment(data = leaves, aes(x, y - 0.25, xend = avg_x, yend = -1.4),
+               arrow = arrow(length = unit(0.15, "cm")), colour = "grey45") +
+  annotate("text", x = (offsets[2] + offsets[3]) / 2, y = 1, label = "...", size = 6) +
+  annotate("label", x = avg_x, y = -1.75, label = "Average = predicted shares", size = 3.2) +
+  scale_colour_manual(values = c(`TRUE` = "black", `FALSE` = "grey70"), guide = "none") +
+  scale_linewidth_manual(values = c(`TRUE` = 1, `FALSE` = 0.5), guide = "none") +
+  coord_cartesian(ylim = c(-2, 2.3)) +
+  theme_void()
+ggsave("figures/models/forest-concept.pdf", p, width = 7, height = 2.6)
