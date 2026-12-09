@@ -93,7 +93,15 @@ Figure 4.2. The ten most important factors in the random forest. Blue factors ar
 
 ## 4.2 Publishing Day
 
-Weekend articles get about 34% more shares than weekday articles, the largest effect of any controllable factor, yet only 13% of tech articles go up on a weekend. Separate effects for each day fit no better than the weekday and weekend split.
+Weekend articles get about 34% more shares than weekday articles. That is the largest effect of anything an editor controls, yet only 13% of tech articles go up on a weekend. Looking at each day separately didn't improve on the simple weekday and weekend split.
+
+Images are the exception, since their effect depends on the day (Figure 4.3). From Saturday to Monday (the blue lines), each extra image goes with fewer shares, from about 0.5% fewer on Monday to 1.5% fewer on Sunday, with Sunday's drop the clearest. From Tuesday to Friday (the gray lines), the number of images makes almost no difference.
+
+```{r images-by-day-lines, out.width = "70%"}
+knitr::include_graphics("../figures/models/images-by-day-lines-1.pdf")
+```
+
+Figure 4.3. Predicted shares for a typical article by number of images and day published. Blue lines are Saturday to Monday and gray lines are Tuesday to Friday.
 
 ## 4.3 Videos and Images
 
@@ -104,40 +112,40 @@ knitr::include_graphics(c("../figures/optimal/visual-bars-1.pdf",
                           "../figures/optimal/visual-bars-2.pdf"))
 ```
 
-Figure 4.3. Predicted shares for a typical article by number of videos (left) and images (right). Blue marks the best group. The image chart has no blue bar because no count stands out.
+Figure 4.4. Predicted shares for a typical article by number of videos (left) and images (right). Blue marks the best group. The image chart has no blue bar because no count stands out.
 
-Image count shows no clear pattern (Figure 4.3, right). A few counts do better than one image, but in no order, and the two highest (3 and 4 to 5 images) have fewer than 400 articles between them. There is no best number of images to recommend.
+Image count shows no clear pattern (Figure 4.4, right). A few counts do better than one image, but in no order, and the two highest (3 and 4 to 5 images) have fewer than 400 articles between them. There is no best number of images to recommend.
 
 ## 4.4 Article Length
 
-Below about 500 words, length makes no clear difference. Past 500, each doubling in length adds about 12% (Figure 4.4), so taking a typical 400-word article to 1,000 words adds about 13%. Shares don't fall anywhere up to 2,500 words, and 59% of tech articles are under 500.
+Below about 500 words, length makes no clear difference. Past 500, each doubling in length adds about 12% (Figure 4.5), so taking a typical 400-word article to 1,000 words adds about 13%. Shares don't fall anywhere up to 2,500 words, and 59% of tech articles are under 500.
 
 ```{r words-zones, out.width = "70%"}
 knitr::include_graphics("../figures/optimal/words-zones-1.pdf")
 ```
 
-Figure 4.4. Predicted shares for a typical article by word count. The shaded area is below 500 words.
+Figure 4.5. Predicted shares for a typical article by word count. The shaded area is below 500 words.
 
 ## 4.5 Links
 
-Links have a similar threshold (Figure 4.5). Up to 7 links, adding more brings no clear gain. Past 7, each doubling adds about 18%, so going from 7 to 15 links takes a typical article from about 1,540 to 1,820 shares. Shares don't fall anywhere up to 40 links, and 55% of tech articles have 7 or fewer. Links to the site's own stories are held fixed, so the gain comes from links elsewhere.
+Links have a similar threshold (Figure 4.6). Up to 7 links, adding more brings no clear gain. Past 7, each doubling adds about 18%, so going from 7 to 15 links takes a typical article from about 1,540 to 1,820 shares. Shares don't fall anywhere up to 40 links, and 55% of tech articles have 7 or fewer. Links to the site's own stories are held fixed, so the gain comes from links elsewhere.
 
 ```{r links-zones, out.width = "70%"}
 knitr::include_graphics("../figures/optimal/links-zones-1.pdf")
 ```
 
-Figure 4.5. Predicted shares for a typical article by number of links. The shaded area is below 7 links.
+Figure 4.6. Predicted shares for a typical article by number of links. The shaded area is below 7 links.
 
 ## 4.6 Links to the Site's Own Stories
 
-For links to the site's own stories (self-links), one is best (Figure 4.6, left). A typical article with one self-link gets about 2,060 shares, compared with 1,720 with none, 1,570 with three and 1,360 with 11 or more, and every other count does significantly worse than one. Cutting from three self-links to one adds about 32%. Only 9% of tech articles have exactly one, while 66% have three or more.
+For links to the site's own stories (self-links), one is best (Figure 4.7, left). A typical article with one self-link gets about 2,060 shares, compared with 1,720 with none, 1,570 with three and 1,360 with 11 or more, and every other count does significantly worse than one. Cutting from three self-links to one adds about 32%. Only 9% of tech articles have exactly one, while 66% have three or more.
 
 ```{r self-bars, fig.show = "hold", out.width = "49%", fig.align = "default"}
 knitr::include_graphics(c("../figures/optimal/self-bars-1.pdf",
                           "../figures/optimal/self-bars-2.pdf"))
 ```
 
-Figure 4.6. Predicted shares for a typical article by number of self-links (left) and the share of tech articles with each count (right). Blue marks one self-link.
+Figure 4.7. Predicted shares for a typical article by number of self-links (left) and the share of tech articles with each count (right). Blue marks one self-link.
 
 \newpage
 **Can change structure; I just based off our final slides
