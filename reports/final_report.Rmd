@@ -39,17 +39,48 @@ knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE,
 ## 2.6 Tone and Headlines
 
 \newpage
-**Can change structure; I just based off our final slides
 
 # 3. Methods
 
-## 3.1 Modeling Log Shares
+Half of tech articles get fewer than 1,700 shares, while the most shared reaches 663,600. A regression on raw shares would be pulled toward the few viral articles at the top, so we modeled the log of shares instead. To see what the log does, take three articles with 100, 1,000 and 10,000 shares. On the log scale they become 4.6, 6.9 and 9.2, still in the same order but now evenly spaced. Each article has ten times the shares of the one before it, and each tenfold jump adds the same 2.3 on the log scale, so effects from the model read as percentage changes in shares. Figure 3.1 shows the log at work on our data, where heavily right-skewed raw shares become a roughly bell-shaped curve.
+
+```{r log-shares}
+knitr::include_graphics("../figures/models/log-shares.pdf")
+```
+
+Figure 3.1. Shares for all 7,325 tech articles (gray) and their log (blue). The gray panel leaves out the top 1% of articles.
 
 ## 3.2 Linear Regression
 
+Linear regression estimates how shares change with each factor while the other factors stay fixed (Figure 3.2). It shows whether a factor such as word count raises or lowers shares, and by how much.
+
+```{r linear-regression-conceptual, out.width = "45%"}
+knitr::include_graphics("../figures/models/linear-regression-conceptual.pdf")
+```
+
+Figure 3.2. Conceptual illustration of linear regression. The slope of the line shows how shares change as a factor like word count goes up.
+
+We started with 25 candidate factors and used BIC, which weighs how well a model fits against how many factors it uses, to choose 11 of them. Eight are choices an editor makes (publishing day, videos, word count, links, links to the site's own stories, article tone, subjectivity and headline tone). The other three account for how popular the article's keywords and linked stories have been and when it was published. We also tested whether shares change past a certain length or number of links, and whether images matter more on some days than others.
+
 ## 3.3 Random Forest
 
+A random forest builds hundreds of decision trees, each from a random sample of the articles, and averages their predictions (Figure 3.3). Because each tree splits the articles step by step, the forest can pick up curves and combinations of factors that a straight line would miss. It also ranks the factors by how much worse its predictions get without each one. We checked its accuracy on articles it wasn't trained on.
+
+```{r random-forest-conceptual}
+knitr::include_graphics("../figures/models/random-forest-conceptual.pdf")
+```
+
+Figure 3.3. Conceptual illustration of a random forest, which averages the predictions of many decision trees. The black path in each tree is the route one article takes.
+
+The two models do different jobs. The regression gives the direction and size of each effect, while the forest checks for patterns the regression might miss and ranks the factors.
+
 ## 3.4 Checking the Models
+
+$R^2$ is the share of the variation in shares that a model explains. An $R^2$ of 20% would mean the model's factors explain 20% of the differences in shares between articles, with the other 80% coming from things the model doesn't include or from chance.
+
+On articles held out for testing, the regression explains about 8% of the variation in log shares and the random forest about 14%. Most of what makes one article more shared than another, such as the news itself or the time of day, isn't in the data. The models still answer the client's questions, since they show which factors matter for a typical article and by how much, but they can't predict which article will go viral.
+
+We also checked the regression's assumptions. A few viral articles get far more shares than the model expects, and the spread of shares isn't quite even, which makes the confidence intervals slightly too narrow. No single article changes the results, so we kept every article.
 
 \newpage
 
