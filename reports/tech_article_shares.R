@@ -234,7 +234,7 @@ n <- nrow(model_data)
 # Typical article (weekday, no video, medians)
 typical <- model_data |>
   summarise(across(where(is.numeric), median)) |>
-  mutate(weekend = "Weekday", vid_group = "0", vid_f = "0", img_f = "1",
+  mutate(weekend = "Weekday", vid_group = "0", vid_f = "0", img_f = "1", self_f = "3",
          quarter = names(which.max(table(model_data$quarter))))
 
 controllable <- c("weekend", "vid_group", "img_group", "log_words", "n_tokens_title",
@@ -248,21 +248,26 @@ uncontrollable <- c("log_kw_avg_avg", "log_self_ref", "LDA_00", "LDA_01", "LDA_0
 features <- paste(c(controllable, uncontrollable), collapse = " + ")
 
 g_raw <- lm(as.formula(paste("shares ~", features)), data = model_data)
-pdf("figures/models/boxcox-1.pdf", width = 7, height = 3.5)
-bc <- boxcox(g_raw, lambda = seq(-1, 1, by = 0.01))
-dev.off()
+bc <- boxcox(g_raw, lambda = seq(-1, 1, by = 0.01), plotit = FALSE)
+bc_ci <- range(bc$x[bc$y > max(bc$y) - qchisq(0.95, 1) / 2])
 bc$x[which.max(bc$y)]
-range(bc$x[bc$y > max(bc$y) - qchisq(0.95, 1) / 2])
+bc_ci
+
+p <- data.frame(lambda = bc$x, loglik = bc$y) |>
+  ggplot(aes(lambda, loglik)) +
+  geom_line(colour = "steelblue", linewidth = 1) +
+  geom_vline(xintercept = bc_ci, linetype = "dotted") +
+  geom_vline(xintercept = 0, linetype = "dashed", colour = "grey50") +
+  annotate("text", x = 0.03, y = min(bc$y), label = "Log", hjust = 0, vjust = 0,
+           size = 3.2, colour = "grey30") +
+  scale_y_continuous(labels = comma_fmt) +
+  labs(x = "Lambda", y = "Log-likelihood")
+ggsave("figures/models/boxcox-1.pdf", p, width = 6.5, height = 3.2)
 
 g_full <- lm(as.formula(paste("log_shares ~", features)), data = model_data)
 round(sort(vif(g_full), decreasing = TRUE)[1:6], 2)
 
 anova(g_full, update(g_full, . ~ . - weekend + weekday))
-
-pdf("figures/models/diagnostics-1.pdf", width = 7, height = 6)
-par(mfrow = c(2, 2))
-plot(g_full)
-dev.off()
 
 unusual <- function(fit) {
   p <- length(coef(fit))
@@ -285,7 +290,13 @@ data.frame(model = names(fits),
 
 round(cbind(summary(g_bic)$coefficients[, c(1, 2, 4)], confint(g_bic)), 4)
 summary(g_bic)$r.squared
+round(sort(vif(g_bic), decreasing = TRUE)[1:3], 2)
 rbind(full = unusual(g_full), final = unusual(g_bic))
+
+pdf("figures/models/diagnostics-1.pdf", width = 7, height = 6)
+par(mfrow = c(2, 2))
+plot(g_bic)
+dev.off()
 
 # Random forest with an 80/20 split
 set.seed(443)
@@ -322,11 +333,21 @@ p <- data.frame(feature = rownames(importance(rf)),
   geom_col() +
   scale_fill_manual(values = c(`Within the site's control` = "steelblue",
                                `Topic and timing` = "grey65"), name = NULL) +
-  labs(x = "How much worse predictions get without this factor (%)", y = NULL,
+  labs(x = "Importance (higher means predictions get worse without it)", y = NULL,
        title = "Keyword popularity, length and weekend timing matter most",
        subtitle = "Top 10 factors in the random forest") +
   theme(legend.position = "top")
 ggsave("figures/models/importance-plain-1.pdf", p, width = 7, height = 3.8)
+
+# Word variety moves with length
+median(model_data$n_non_stop_unique_tokens)
+cor(model_data$n_non_stop_unique_tokens, model_data$log_words)
+summary(update(g_bic, . ~ . + n_non_stop_unique_tokens))$coefficients["n_non_stop_unique_tokens", ]
+
+# Spread of tone scores, for reading a 0.1 change
+round(sapply(model_data[c("global_sentiment_polarity", "global_subjectivity",
+                          "title_sentiment_polarity")], quantile, c(0.25, 0.5, 0.75)), 2)
+mean(model_data$title_sentiment_polarity == 0)
 
 # % change per unit, doubling or 0.1 increase
 effects <- data.frame(
@@ -397,7 +418,9 @@ p <- ggplot(image_slopes, aes(day, estimate)) +
        subtitle = "Bars are estimates. Black lines are 95% confidence intervals")
 ggsave("figures/models/images-by-day-interaction-1.pdf", p, width = 7, height = 3.5)
 
-img_lines <- expand.grid(num_imgs = 0:20, day = day_names)
+# Lines stop at 10 images, where most weekend articles are
+mean(model_data$num_imgs[model_data$weekend == "Weekend"] <= 10)
+img_lines <- expand.grid(num_imgs = 0:10, day = day_names)
 nd <- typical[rep(1, nrow(img_lines)), ]
 nd$num_imgs <- img_lines$num_imgs
 nd$weekday_sun <- img_lines$day
@@ -407,16 +430,16 @@ p <- ggplot(img_lines, aes(num_imgs, shares, group = day, colour = day)) +
   geom_line(aes(linewidth = day %in% c("Sat", "Sun", "Mon"))) +
   geom_text(data = filter(img_lines, num_imgs == 0, day %in% c("Sat", "Sun", "Mon")),
             aes(label = day), hjust = 1.3, size = 3, colour = "grey20") +
-  annotate("text", x = 10, y = min(img_lines$shares) * 0.96, label = "Tuesday to Friday",
+  annotate("text", x = 5, y = min(img_lines$shares) * 0.97, label = "Tuesday to Friday",
            size = 3, colour = "grey40") +
   scale_linewidth_manual(values = c(`TRUE` = 1.2, `FALSE` = 0.8), guide = "none") +
-  scale_colour_manual(values = c(Sat = "steelblue", Sun = "steelblue", Mon = "steelblue",
+  scale_colour_manual(values = c(Sun = "steelblue", Sat = "#7FA6CC", Mon = "#7FA6CC",
                                  Tue = "grey75", Wed = "grey75", Thu = "grey75",
                                  Fri = "grey75"), guide = "none") +
-  scale_x_continuous(breaks = seq(0, 20, by = 5), expand = expansion(mult = c(0.08, 0.02))) +
+  scale_x_continuous(breaks = seq(0, 10, by = 2), expand = expansion(mult = c(0.08, 0.02))) +
   scale_y_continuous(labels = comma_fmt, expand = expansion(mult = c(0.08, 0.05))) +
   labs(x = "Number of images", y = "Predicted shares",
-       title = "More images go with fewer shares from Saturday to Monday")
+       title = "Extra images go with fewer shares on Sundays")
 ggsave("figures/models/images-by-day-lines-1.pdf", p, width = 6.5, height = 3.6)
 
 # Testing thresholds and groups for count features
@@ -530,18 +553,32 @@ c(links_7_or_fewer = mean(model_data$num_hrefs <= 7),
 hi <- "steelblue"
 lo <- "grey70"
 
+# Refits predict the typical article slightly lower than the final model
+refits <- list(words = words_hinge$fit, links = href_hinge$fit, self_links = g_self_f,
+               images = g_img_f, videos = g_vid)
+round(sapply(refits, function(fit) exp(predict(fit, typical))))
+
+# Scale refits so the typical article matches the final model
+anchor <- function(fit) exp(predict(g_bic, typical) - predict(fit, typical))
+
 shares_at <- function(fit, raw, var, x) {
   nd <- typical[rep(1, length(x)), ]
   nd[[raw]] <- x
   nd[[var]] <- log1p(x)
-  exp(predict(fit, nd))
+  exp(predict(fit, nd)) * anchor(fit)
 }
 
 group_shares <- function(fit, var, labels) {
   nd <- typical[rep(1, length(labels)), ]
   nd[[var]] <- labels
-  data.frame(group = factor(labels, levels = labels), shares = exp(predict(fit, nd)))
+  data.frame(group = factor(labels, levels = labels),
+             shares = exp(predict(fit, nd)) * anchor(fit))
 }
+
+# Smooth curves, to check for a drop past the breakpoints and the self-link peak
+round(shares_at(g_words_ns, "n_tokens_content", "log_words", c(250, 500, 1000, 2500)))
+round(shares_at(g_href_ns, "num_hrefs", "log_hrefs", c(3, 7, 15, 40)))
+round(shares_at(g_self_ns, "num_self_hrefs", "log_self_hrefs", c(0, 1, 2, 3, 11)))
 
 plot_zones <- function(fit, raw, var, grid, cut, marks, xlab, title,
                        left_label, right_label) {
@@ -576,7 +613,7 @@ p <- plot_zones(words_hinge$fit, "n_tokens_content", "log_words",
                 grid = seq(100, quantile(model_data$n_tokens_content, 0.99), by = 10),
                 cut = words_hinge$k, marks = c(250, 500, 1000, 1500, 2000, 2500),
                 xlab = "Words", title = "Longer articles keep getting more shares",
-                left_label = "Little\nchange", right_label = "Steady gains past 500 words")
+                left_label = "No clear\nchange", right_label = "Steady gains past 500 words")
 ggsave("figures/optimal/words-zones-1.pdf", p, width = 6.5, height = 3.6)
 
 p <- plot_zones(href_hinge$fit, "num_hrefs", "log_hrefs",
@@ -613,7 +650,7 @@ p <- plot_share_bars(group_shares(g_img_f, "img_f", img_labels), "Images",
   theme(axis.text.x = element_text(size = 7))
 ggsave("figures/optimal/visual-bars-2.pdf", p, width = 4.5, height = 3.4)
 
-unname(round(shares_at(words_hinge$fit, "n_tokens_content", "log_words", c(500, 1000, 2500)), -1))
+unname(round(shares_at(words_hinge$fit, "n_tokens_content", "log_words", c(406, 500, 1000, 2500)), -1))
 unname(round(shares_at(href_hinge$fit, "num_hrefs", "log_hrefs", c(7, 15, 40)), -1))
 round(self_shares$shares, -1)
 round(vid_shares$shares, -1)
@@ -632,7 +669,7 @@ p <- ggplot(log_shares_plot, aes(value, fill = scale)) +
   scale_fill_manual(values = c(Shares = "grey60", `Log shares` = "steelblue"), guide = "none") +
   scale_x_continuous(labels = comma_fmt) +
   scale_y_continuous(labels = comma_fmt, expand = expansion(mult = c(0, 0.05))) +
-  labs(x = NULL, y = "Number of articles", title = "Taking the log removes the right skew in shares")
+  labs(x = NULL, y = "Number of articles", title = "Taking the log evens out the long tail of shares")
 ggsave("figures/models/log-shares.pdf", p, width = 7, height = 3)
 
 set.seed(443)
