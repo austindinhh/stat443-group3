@@ -71,7 +71,7 @@ Before modeling, we compared median shares across one factor at a time. These co
 
 ## 2.1 How Tech Articles Are Shared
 
-Half of tech articles get fewer than 1,700 shares, but the average is 3,070 because a few articles are shared far more (Figure 2.1). The most shared article reached 663,600 shares. The top 10% of articles start at 5,900 shares, and only 4% get more than 10,000.
+The median tech article gets 1,700 shares, but the average is 3,070 because a few articles are shared far more (Figure 2.1). The most shared article reached 663,600 shares. The top 10% of articles start at 5,900 shares, and only 4% get more than 10,000.
 
 ```{r shares-dist}
 knitr::include_graphics("../figures/eda/shares-dist-1.pdf")
@@ -81,35 +81,33 @@ Figure 2.1. Shares for the 7,325 tech articles, on a log scale. Red bars are the
 
 ## 2.2 A Typical Tech Article
 
-The median tech article has about 400 words, one image, 7 links and 3 links to the site's own stories. 72% have no video and 87% are posted on a weekday. Section 4 uses an article like this as its typical article.
+A typical tech article has about 400 words, one image, 7 links and 3 links to the site's own stories (Figure 2.2). Of all tech articles, 72% have no video and 87% are posted on a weekday.
+
+```{r typical-article, out.width = "72%"}
+knitr::include_graphics("../figures/eda/typical-article-1.pdf")
+```
+
+Figure 2.2. Share of tech articles in each group. Blue marks the group the typical article falls in.
 
 ## 2.3 Publishing Day
 
-Weekend articles get more shares (Figure 2.2). The median is 1,600 shares from Monday to Thursday, 1,800 on Friday, 2,300 on Saturday and 2,400 on Sunday. The whole range of shares moves up on weekends, which means the gain isn't coming from a few viral weekend articles. Only 13% of tech articles go up on a weekend.
+Weekend articles get more shares (Figure 2.3). The median is 1,600 shares from Monday to Thursday, 1,800 on Friday, 2,300 on Saturday and 2,400 on Sunday. The middle 50% of weekend articles get 1,600 to 3,800 shares, compared with 1,100 to 2,900 on weekdays, so the gain isn't coming from a few viral weekend articles. Only 13% of tech articles go up on a weekend.
 
-```{r day, fig.show = "hold", out.width = "49%"}
-knitr::include_graphics(c("../figures/eda/day-median-1.pdf", "../figures/eda/day-box-1.pdf"))
+```{r day, out.width = "75%"}
+knitr::include_graphics("../figures/eda/day-median-1.pdf")
 ```
 
-Figure 2.2. Median shares by day published (left) and the range of shares by day (right). The number above each bar is the number of articles. Each box covers the middle half of articles, and the line inside it is the median.
+Figure 2.3. Median shares by day published. The number above each bar is the number of articles.
 
 ## 2.4 Videos and Images
 
-Articles with video have a higher median than those without (1,900 vs 1,600), and those with two or more videos have the highest median, 2,100 (Figure 2.3). Images show a smaller rise. Articles with 2 to 10 images have medians of 1,800 to 1,900, compared with 1,600 for none or one, and articles with more than 10 drop back to 1,800.
+Articles with video have a higher median than those without (1,900 vs 1,600), and those with two or more videos have the highest median, 2,100 (Figure 2.4). Images show a smaller rise. Articles with 2 to 10 images have medians of 1,800 to 1,900, compared with 1,600 for none or one, and articles with more than 10 drop back to 1,800.
 
 ```{r visuals, fig.show = "hold", out.width = "49%"}
 knitr::include_graphics(c("../figures/eda/videos-1.pdf", "../figures/eda/images-1.pdf"))
 ```
 
-Figure 2.3. Median shares by number of videos (left) and images (right). The number above each bar is the number of articles.
-
-Splitting image counts by day shows that the day matters more than the image count (Figure 2.4). Weekend articles have higher medians at every image count. Within a day, the medians move up and down with no steady pattern, and many weekend cells have fewer than 100 articles, so Section 4.2 checks the image effect by day with the model.
-
-```{r images-by-day, out.width = "85%"}
-knitr::include_graphics("../figures/eda/images-by-day-1.pdf")
-```
-
-Figure 2.4. Median shares by day published and number of images. Darker cells have higher medians, and n is the number of articles in each cell.
+Figure 2.4. Median shares by number of videos (left) and images (right). The number above each bar is the number of articles.
 
 ## 2.5 Length and Links
 
@@ -137,7 +135,7 @@ Figure 2.6. Median shares by article tone (left) and headline tone (right). The 
 
 ## 3.1 Log Transformation
 
-Half of tech articles get fewer than 1,700 shares, while the most shared reaches 663,600. A regression on raw shares would be pulled toward the few viral articles at the top, so we modeled the log of shares instead. To see what the log does, take three articles with 100, 1,000 and 10,000 shares. Each has ten times the shares of the one before, and on the log scale they become 4.6, 6.9 and 9.2, which are evenly spaced. The log treats a jump from 100 to 1,000 shares the same as a jump from 1,000 to 10,000. That is why the model's results are percent changes (such as 30% more shares) rather than a fixed number of extra shares. In Figure 3.1, raw shares are bunched at the low end, while log shares spread out evenly on both sides of the middle.
+A regression on raw shares would be pulled toward the few viral articles at the top (Section 2.1), so we modeled the log of shares instead. To see what the log does, take three articles with 100, 1,000 and 10,000 shares. Each has ten times the shares of the one before, and on the log scale they become 4.6, 6.9 and 9.2, which are evenly spaced. The log treats a jump from 100 to 1,000 shares the same as a jump from 1,000 to 10,000. That is why the model's results are percent changes (such as 30% more shares) rather than a fixed number of extra shares. In Figure 3.1, raw shares are bunched at the low end, while log shares spread out evenly on both sides of the middle.
 
 ```{r log-shares}
 knitr::include_graphics("../figures/models/log-shares.pdf")
@@ -246,7 +244,7 @@ Figure 4.5. Predicted shares for a typical article by word count. The shaded are
 
 ## 4.5 Links
 
-Links have a similar threshold, and here the cutoff is clearer (Figure 4.6). Up to 7 links, adding more brings no clear gain. Past 7, each doubling goes with about 18% more shares, so going from 7 to 15 links takes a typical article from about 1,640 to 1,940 predicted shares. A smooth curve shows the same shape, and in both, shares keep rising up to 40 links. Just over half of tech articles (55%) have 7 or fewer. Links to the site's own stories are held fixed, so the gain comes from links to other sites.
+Links have a similar threshold, and here the cutoff is clearer (Figure 4.6). Up to 7 links, adding more brings no clear gain. Past 7, each doubling goes with about 18% more shares, so going from 7 to 15 links takes a typical article from about 1,640 to 1,940 predicted shares. A smooth curve shows the same shape, and in both, shares keep rising up to 40 links. Only 45% of tech articles have more than 7 links. Links to the site's own stories are held fixed, so the gain comes from links to other sites.
 
 ```{r links-zones, out.width = "70%"}
 knitr::include_graphics("../figures/optimal/links-zones-1.pdf")
@@ -417,7 +415,7 @@ Table C.2. Coefficients of the final model, with log shares as the response. Sev
 | log(keyword popularity + 1) | 0.127 | 0.016 | 0.096 to 0.159 | < 0.001 |
 | log(linked story popularity + 1) | 0.043 | 0.004 | 0.035 to 0.051 | < 0.001 |
 
-The largest VIF in the final model is 2.1, well below 10. Table C.3 turns each controllable coefficient $b$ into the percent change in Figure 4.1, using $100(e^{b} - 1)$ for the yes-or-no factors, $100(e^{b \log 2} - 1)$ for doubling a count and $100(e^{0.1 b} - 1)$ for a 0.1 change in tone.
+The largest VIF in the final model is 2.1, well below 10. Since the response is log shares, Table C.3 converts each controllable coefficient into a percent change in shares, for the change named in each row.
 
 Table C.3. Change in shares for each factor an editor controls, from the final model.
 
