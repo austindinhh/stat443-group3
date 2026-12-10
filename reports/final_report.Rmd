@@ -17,7 +17,12 @@ knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE,
 
 Our client is a media company that runs a news website with a technology section. The client wants to understand what makes technology articles more shareable on social media, since the number of shares is one of the main measures of how an article performs. Knowing which factors go with more shares can help the client make better decisions about what to write and when to publish it.
 
-The main objective of our analysis is to identify which article characteristics go with more shares, estimate how much each factor matters and turn the results into recommendations. We look at when an article is published (whether some days of the week get more shares), what it contains (the number of images, videos, links and words) and its tone (how positive or negative the article and its headline are).
+The main objective of our analysis is to identify which article characteristics go with more shares, estimate how much each factor matters and turn the results into recommendations. The client asked us four main questions.
+
+1. What drives shares for tech articles, and by how much?
+2. What are the best days of the week to post?
+3. How many images, videos and links go with the most shares?
+4. What tone works best for an article and its headline?
 
 ## 1.2 Dataset Overview
 
@@ -269,71 +274,70 @@ Figure 4.7. Predicted shares for a typical article by number of self-links (left
 
 ## 5.1 Article Tone and Subjectivity
 
-The tone of the article is scored by means of a set of predefined words, each of which contributes a positive or negative score to it. Words with a positive score help increase the article score, and negative words decrease it on a scale between -1 (extremely negative) and +1 (extremely positive). Subjectivity is also scored similarly – on a scale between 0 (factual) and +1 (opinion), with a typical article scoring 0.46. In general, technological articles are relatively positive, with the typical tone score being 0.14. Around 80% of all articles have a tone score in the range between 0.06 and 0.24, and less than 3% have negative scores.
+Article tone is scored from the positive and negative words an article uses, on a scale from -1 (very negative) to 1 (very positive). Subjectivity is scored the same way, from 0 (factual) to 1 (opinion), and the typical tech article scores 0.46. Tech articles lean positive, with a median tone of 0.14. About 80% of them score between 0.06 and 0.24, and fewer than 3% score below zero.
 
-More positive news articles get slightly fewer shares, with each 0.1 tone change being associated with roughly 5.5% fewer shares (95% CI: 3.0%–7.8%). For instance, a transition from a generally neutral tone (0.06) to a clearly positive tone (0.24) goes with about a 10% decrease in shares, meaning the model predicts about 1,550 shares for a typical article instead of 1,730. More opinionated news articles get marginally more shares, with an increase in subjectivity from 0.37 to 0.54 correlated with a roughly 7% increase in shares (2.5%–12.5%).
+More positive articles get slightly fewer shares. Each 0.1 increase in tone goes with about 5% fewer shares. Moving from a nearly neutral article (0.06) to a clearly positive one (0.24) goes with about 10% fewer shares, which lowers the prediction for an otherwise typical article from 1,730 to 1,550. More opinionated articles do slightly better. Raising subjectivity from 0.37 to 0.54 goes with about 7% more shares.
 
-The effects of article tone (about 10%) and headline tone (about 7%) are small compared to the effect of weekend posts (about 34%) and videos (from 17% to 30%). Removing article tone and headline tone from the model only leads to a slight decline of the adjusted R² from 8.3% to 8.0%, and adding any other type of tones or curved shape doesn't have any impact on the model performance. Thus, there is no "sweet spot" for tone (Appendix F).
+These effects are small next to weekend posting (34%) and video (17% to 30%). Taking article tone and headline tone out of the model lowers the adjusted $R^2$ only from 8.3% to 8.0%. Adding other tone measures, or letting tone follow a curve, did not improve the model, so there is no best tone to aim for (Appendix F).
 
 ## 5.2 Headlines
 
-About 55% of the headlines contain no positive or negative words and they all have zero tones. In addition to that, 35% are positive, whereas 10% are negative. In the final model, a 0.1 increase in headline tone goes with about 1.3% more shares (between 0.5% and 2.1%).
+Most headlines (55%) contain no positive or negative words, so their tone is exactly 0. Another 35% are positive and 10% are negative. In the final model, a 0.1 increase in headline tone goes with about 1.3% more shares.
 
-We split the headlines into five categories because so many headlines obtained an exact value of zero (see Figure 5.1). Mildly negative headlines (between -0.5 and 0) performed the poorest of all categories. A typical article with a mildly negative headline obtained 1,490 predicted shares, compared with 1,640 for an article with a neutral headline (approximately 10% less in shares, or from 3.3% to 15.3% less). Only 8% of headlines fell in this category. Mildly positive headlines obtained results similar to the results of neutral headlines.
+So many headlines score exactly 0 that we also split headline tone into five groups (Figure 5.1). Mildly negative headlines (below 0 but above -0.5) did worst. A typical article with a mildly negative headline gets about 1,490 predicted shares, about 10% fewer than the 1,640 for one with a neutral headline. Only 8% of headlines fall in this group. Mildly positive headlines did about as well as neutral ones.
 
-Strongly positive headlines (0.5 or higher) show about 9% more shares, but we don't recommend them. They also tend to be opinion-like, and once headline subjectivity is added to the model, their gain drops to 3% and could be chance. The mildly negative result holds either way (Table D.4). Strongly negative headlines are too rare (2%) to draw a conclusion. Our advice is to avoid mildly negative headlines; a neutral headline is a safe choice.
+Strongly positive headlines (0.5 or higher) go with about 9% more shares, but we don't recommend them. They also tend to read as opinion, and once headline subjectivity is added to the model, their gain falls to 3% and could be chance. The mildly negative result holds either way (Table D.4). Strongly negative headlines are too rare (2%) to judge. Our advice is to avoid mildly negative headlines, and a neutral headline is a safe default.
 
 ```{r headline-groups, fig.show = "hold", out.width = "46%", fig.align = "center"}
 knitr::include_graphics(c("../figures/models/headline-groups-1.pdf",
                           "../figures/models/headline-groups-2.pdf"))
 ```
 
-Figure 5.1. Share projections for a standard article by headline tone (left) and the share of technology articles in each group (right). The blue represents slightly negative headlines.
+Figure 5.1. Predicted shares for a typical article by headline tone (left) and the share of tech articles in each group (right). Blue marks mildly negative headlines.
 
 \newpage
 
 # 6. Recommendations and Conclusions
 
-A regular tech article gets the most shares depending on when it was published, if there was a video, and how it linked to other articles. It turns out, length and headline tone have less weight, and number of images and article tone have even less. Most current articles don't follow those steps, so there's potential for improvement. Again, any effect would have come from the past and should be verified with tests before anything changes on the site.
-
 ## 6.1 Recommendations
 
-In Table 6.1, results from Sections 4 and 5 have been turned into one adjustment to make with each recommendation, along with the change in shares it goes with.
+1. Publishing day, video and links go with the largest differences in shares. For a typical article, weekend posting goes with about 34% more shares, one or two videos with 17% to 30% more and one self-link instead of three with about 32% more. Length and headline tone matter less.
+2. Saturday and Sunday are the best days to post. They did about equally well, and the five weekdays did about the same as each other.
+3. One or two videos, more than 7 links and exactly one link to the site's own stories go with the most shares. We couldn't find a best number of images, since the estimates rose and fell with no steady pattern. The one clear result is a small drop with each extra image on Sundays.
+4. A neutral headline is a safe choice, and mildly negative headlines go with about 10% fewer shares. More positive articles get slightly fewer shares, but the effect is small and no tone stands out as best. Tone is also scored from word lists, so this answer is approximate.
 
-Table 6.1. Recommended changes for a typical tech article, with 95% confidence intervals.
+Table 6.1 turns these answers into specific changes for a typical tech article.
 
-| Recommendation | From | To | Change in Shares |
-|:------------------------------|:---------------|:-------------|:--------------------|
-| Publish on a weekend | Weekday | Weekend | 34% (27% to 42%) |
-| Fewer links to the site's own stories | 3 | 1 | 32% (22% to 42%) |
-| Add video | None | 1 video | 17% (12% to 23%) |
-| Add video | None | 2 videos | 31% (20% to 43%) |
-| More links to other sites | 7 | 15 | 18% (14% to 23%) |
-| Longer articles | 400 words | 1,000 words | 13% (9% to 17%) |
-| Neutral headline | Mildly negative | Neutral | 10% (3% to 18%) |
+Table 6.1. Recommended changes for a typical tech article.
 
-All of these changes are relevant to a large number of the articles on our current publication. Of all technology articles, 87 percent are posted on weekdays; 66 percent have three or more links to the site's own stories; 72 percent of the articles have no video; and approximately 55 percent have seven or fewer links and about 59 percent are shorter than 500 words.
+| Recommendation | From | To | Change in Shares | 95% Confidence Interval |
+|:------------------------------|:---------------|:-------------|---------:|:---------------|
+| Publish on a weekend | Weekday | Weekend | 34% | 27% to 42% |
+| Fewer links to the site's own stories | 3 | 1 | 32% | 22% to 42% |
+| Add video | None | 1 to 2 videos | 17% to 30% | 12% to 40% |
+| More links to other sites | 7 | 15 | 18% | 14% to 23% |
+| Longer articles | 400 words | 1,000 words | 13% | 9% to 17% |
+| Neutral headline | Mildly negative | Neutral | 10% | 3% to 18% |
 
-Each row is changed in a different way with the rest kept constant, so they cannot be combined and summed. These variations stem from various versions of the model (Appendix D), and few older articles have changed all of these variables at the same time. As a result, the data provides limited information about the combined effect of all of these variables. The biggest effect is attributed to weekend posting and the use of video and self-linking; these factors are relatively easy to implement.
+Most current articles could make at least one of these changes. Of all tech articles, 87% are posted on weekdays, 72% have no video, 66% have three or more links to the site's own stories, 59% are under 500 words and about 55% have 7 or fewer links.
 
-Image quantity and tone won't have a huge influence on anything. There is no optimal number of images for articles in terms of shares, except that shares drop a little with each extra image on Sundays (Section 4.2). The article tone affects sharing by no more than 10% (Section 5.1). We don't recommend changing either.
+Each row changes one thing and holds the rest fixed, so the rows can't be added together. Some rows also come from different versions of the model (see Appendix D for details), and few past articles changed all of these things at once, so the data say little about the combined effect. Weekend posting, video and fewer self-links have the largest effects and are also the easiest to change. All of these effects come from past articles, so the site should test them before changing how it publishes.
 
 ## 6.2 Limitations
 
-- These data relate to 2013 and 2014. Much has happened in social media and with the process in which readers find articles since these times; therefore, the size of the effects reported here may be very different today.
-- Our regression and random forest models accounted for only about 8% to 14% of the variations in shares, depending on the modeling approach (Section 3.4). These models explain to us what works for articles in general, but it is important to realize these models cannot be used to predict which individual article will generate many shares, since most of what determines shares for an individual article is not captured by the data, and it would be something about the nature of the article.
-- We must emphasize that this is a purely observational study; therefore, the correlations between the independent and dependent variables are correlations, not necessarily causal effects. For example, suppose that during the weekends editors tend to select specific stories - part of the weekend effect may then stem from the story itself, instead of the day.
-- For 19% of the technology news articles the weekday value in the data does not align with the article's URL. Once the URL date was used instead of the data day, the weekend effect dropped from 34% to 26%.
-- There are some viral articles which get shared much more than the model expects, hence the confidence intervals might not be very accurate (Section 3.4).
-- Tone is scored from wordlists, meaning it can miss sarcasm or other contexts; therefore, the tone assessment in Section 5 is approximate.
-- Only tech articles were used in the analysis so it is likely that the findings do not hold true across the entire site.
+Social media and the way readers find articles have changed a lot since 2013 and 2014, when these articles were published, so the size of these effects may be different today. We also used only tech articles, so the findings may not hold for the rest of the site.
+
+The models explain only about 8% (regression) to 14% (random forest) of the variation in log shares (Section 3.4). They show what tends to work for articles in general, but they can't predict which single article will be widely shared, since most of what drives shares for one article, such as the story itself, isn't in the data.
+
+This is an observational study, so the effects are associations rather than proven causes. If editors save certain kinds of stories for the weekend, for example, part of the weekend effect could come from those stories rather than the day. For 19% of tech articles, the weekday in the data doesn't match the date in the article's URL, and using the URL date lowers the weekend effect from 34% to 26% (Appendix B).
+
+A few viral articles get far more shares than the model expects, so the confidence intervals may be slightly off (Section 3.4). Tone is scored from word lists that can miss sarcasm and context, so the tone results in Section 5 are approximate.
 
 ## 6.3 Next Steps
 
-- A/B testing can be used to test posting on the weekend and posting with video on a story, by randomly choosing stories to post on a weekend instead of the weekday, or to post a story with video versus a story without a video. Since this will be random selection, any difference will come from the change itself, which our data can't show.
-- Consider the time of posting, the length of the video, the social sharing, and the author of an article when collecting more information, as these details are currently missing and could have an impact on the variance.
-- Confirm when the story was published with the website records to correct any inconsistency between the publishing day and the date of the article in the dataset.
-- Fit the models again on recently published articles to determine whether the variables still work or if it changes when we apply these variables to different segments of the site (e.g., news versus technology section).
+To test whether weekend posting and video cause more shares, the site could run an A/B test, randomly choosing which stories go out on a weekend instead of a weekday or which ones get a video. With random assignment, any difference in shares would come from the change itself, which our data can't show.
+
+Our data are also missing the time of day an article is posted, the length of its video and its author, any of which could explain some of the variation the models miss. Checking publishing dates against the site's own records would settle the mismatch between the dataset's weekday and the URL date (Appendix B). Refitting the models on recent articles would show whether these effects still hold, and fitting them to other sections would show whether they apply beyond technology.
 
 # References
 
@@ -482,7 +486,7 @@ knitr::include_graphics("../figures/models/images-by-day-interaction-1.pdf")
 
 Figure D.1. Change in shares for each extra image, by day published, from the model with a separate image slope for each day. Black lines are 95% confidence intervals.
 
-In the headline section (Section 5.2), headline sentiment was split into five groups around the thresholds at -0.5, 0, and 0.5, with exactly zero for neutral headlines. Groups decrease the AIC by 1.4 while increasing the BIC by nearly 20 so the model keeps headline sentiment as a single line, and uses only the groups for illustrative purposes. The group model predicted approximately 1,660 shares for a standard article with a neutral headline so Figure 5.1 is scaled to 1,640 for consistency with Figures 4.4 to 4.7. Headline subjectivity had a 0.69 correlation with the strength of headline sentiment (how far it is from neutral in either direction), and we also refitted the model adding headline subjectivity (see the last column of Table D.4) to the headline groups.
+For the headline groups (Section 5.2), we split headline tone at -0.5, 0 and 0.5, with exactly 0 as neutral. The groups lower AIC by 1.4 but raise BIC by 19 (partial F test p = 0.060), so the final model keeps headline tone as a single slope and we use the groups only to describe the pattern. The group model predicts about 1,660 shares for a typical article with a neutral headline, so Figure 5.1 is scaled to 1,640 to match Figures 4.4 to 4.7. Headline subjectivity has a correlation of 0.69 with how far headline tone is from neutral in either direction, so we also refit the groups with headline subjectivity added (last column of Table D.4).
 
 Table D.4. Headline groups compared to neutral headlines (4,033 articles) with 95% confidence intervals.
 
@@ -513,8 +517,8 @@ Each model below changes one part of the final model and was compared with it by
 - Ten image groups improved the fit slightly (p = 0.0023) but raised BIC by 54. The estimates go up and down with no steady trend as image count rises (for example, +16% for 4 to 5 images, 0% for 6 to 10 and +10% for 11 to 15), so we didn't keep them (Table F.1).
 - Splitting the "two or more videos" group into 2, 3 to 5, and 6 or more did not improve the fit (p = 0.82).
 - A second word-count breakpoint, at 1,250 words, was not significant (p = 0.25).
-- Including all four tone measures (positive word share, negative word share, mean polarity of positive and negative words) did not improve the fit of the model (p = 0.33) and increased BIC by 31.
-- A natural spline for tone (3 df) also failed to improve model fit (p = 0.12) and increased the BIC by 14.
+- Adding four more tone measures (the share of positive words, the share of negative words, and the average polarity of positive and of negative words) did not improve the fit (p = 0.33) and raised BIC by 31.
+- A natural spline for article tone (3 df) did not improve the fit either (p = 0.12) and raised BIC by 14.
 
 Table F.1. Image groups compared with one image (3,243 articles), added to the final model.
 
@@ -531,7 +535,8 @@ Table F.1. Image groups compared with one image (3,243 articles), added to the f
 | 31+ | 113 | -5.4% | -19.1% to 10.6% |
 
 # Appendix G. Individual Contributions
-Everyone had equal contributions.
+
+Everyone contributed equally.
 
 # Appendix H. Code
 
