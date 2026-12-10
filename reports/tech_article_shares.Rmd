@@ -519,8 +519,7 @@ p <- effects |>
   geom_vline(xintercept = 0, colour = "grey40") +
   scale_x_continuous(expand = expansion(mult = 0.15)) +
   labs(x = "Change in shares (%)", y = NULL,
-       title = "Weekend posting and videos move shares the most",
-       subtitle = "Bars are estimates. Black lines are 95% confidence intervals")
+       title = "Weekend posting and videos move shares the most")
 ggsave("figures/models/effects-chart-1.pdf", p, width = 7.5, height = 4)
 ```
 
@@ -541,10 +540,11 @@ Each day gets its own image slope. Sunday is the reference day, so its slope is 
 
 ```{r images-by-day}
 model_data$weekday_sun <- relevel(model_data$weekday, ref = "Sun")
-g_day <- update(g_bic, . ~ . - weekend + weekday_sun + num_imgs)
-g_int <- update(g_bic, . ~ . - weekend + weekday_sun * num_imgs)
-anova(g_day, g_int)
-summary(g_int)$coefficients[grep("num_imgs", names(coef(g_int))), ]
+# same image slope every day vs. a separate slope for each day
+g_days <- update(g_bic, . ~ . - weekend + weekday_sun + num_imgs)
+g_img_by_day <- update(g_bic, . ~ . - weekend + weekday_sun * num_imgs)
+anova(g_days, g_img_by_day)
+summary(g_img_by_day)$coefficients[grep("num_imgs", names(coef(g_img_by_day))), ]
 
 image_slopes <- data.frame(day = factor(day_names, levels = day_names),
                            estimate = NA, lower = NA, upper = NA)
@@ -553,7 +553,7 @@ for (i in 1:7) {
   if (day_names[i] != "Sun") {
     terms <- c(terms, paste0("weekday_sun", day_names[i], ":num_imgs"))
   }
-  image_slopes[i, 2:4] <- pct_change(g_int, terms)
+  image_slopes[i, 2:4] <- pct_change(g_img_by_day, terms)
 }
 image_slopes
 
@@ -569,8 +569,7 @@ p <- ggplot(image_slopes, aes(day, estimate)) +
             size = 3) +
   scale_y_continuous(expand = expansion(mult = 0.15)) +
   labs(x = "Day published", y = "Change in shares per extra image (%)",
-       title = "Only Sunday's drop is clearly below zero",
-       subtitle = "Bars are estimates. Black lines are 95% confidence intervals")
+       title = "Only Sunday's drop is clearly below zero")
 ggsave("figures/models/images-by-day-interaction-1.pdf", p, width = 7, height = 3.5)
 ```
 
@@ -579,10 +578,10 @@ Figure 4.3 stops at 10 images, which covers most weekend articles.
 ```{r images-by-day-lines}
 mean(model_data$num_imgs[model_data$weekend == "Weekend"] <= 10)
 img_lines <- expand.grid(num_imgs = 0:10, day = day_names)
-nd <- typical[rep(1, nrow(img_lines)), ]
-nd$num_imgs <- img_lines$num_imgs
-nd$weekday_sun <- img_lines$day
-img_lines$shares <- exp(predict(g_int, nd))
+new_data <- typical[rep(1, nrow(img_lines)), ]
+new_data$num_imgs <- img_lines$num_imgs
+new_data$weekday_sun <- img_lines$day
+img_lines$shares <- exp(predict(g_img_by_day, new_data))
 
 sat_sun_mon <- filter(img_lines, day %in% c("Sat", "Sun", "Mon"))
 tue_to_fri <- filter(img_lines, !day %in% c("Sat", "Sun", "Mon"))
@@ -621,22 +620,23 @@ best_cut <- function(fit, x, grid) {
   grid[which.min(rss)]
 }
 
-words_k <- best_cut(g_bic, model_data$log_words, seq(300, 2000, by = 50))
-links_k <- best_cut(g_bic, model_data$log_hrefs, 3:30)
-c(words = words_k, links = links_k)
+words_cut <- best_cut(g_bic, model_data$log_words, seq(300, 2000, by = 50))
+links_cut <- best_cut(g_bic, model_data$log_hrefs, 3:30)
+c(words = words_cut, links = links_cut)
 
-# redo these whenever log_words or log_hrefs change (ex. newdata)
+# log words/links past the breakpoint, 0 below it
+# redo these whenever log_words or log_hrefs change (ex. new_data)
 add_breaks <- function(d) {
-  d$words_past <- pmax(d$log_words - log1p(words_k), 0)
-  d$links_past <- pmax(d$log_hrefs - log1p(links_k), 0)
+  d$words_past <- pmax(d$log_words - log1p(words_cut), 0)
+  d$links_past <- pmax(d$log_hrefs - log1p(links_cut), 0)
   d
 }
 
 model_data <- add_breaks(model_data)
 typical <- add_breaks(typical)
 
-g_words_brk <- update(g_bic, . ~ . + words_past)
-g_links_brk <- update(g_bic, . ~ . + links_past)
+g_words_break <- update(g_bic, . ~ . + words_past)
+g_links_break <- update(g_bic, . ~ . + links_past)
 ```
 
 Natural splines, with degrees of freedom chosen by 10-fold cross-validation:
@@ -668,17 +668,19 @@ for (d in 2:6) {
 rbind(log = cv_mse(g_bic), cv)
 best_df <- apply(cv, 2, which.min) + 1  # +1 since the first row is df = 2
 
-g_words_ns <- update(g_bic, . ~ . - log_words + ns(log_words, df = best_df["log_words"]))
-g_links_ns <- update(g_bic, . ~ . - log_hrefs + ns(log_hrefs, df = best_df["log_hrefs"]))
-g_self_ns <- update(g_bic, . ~ . - log_self_hrefs +
+g_words_spline <- update(g_bic, . ~ . - log_words +
+                           ns(log_words, df = best_df["log_words"]))
+g_links_spline <- update(g_bic, . ~ . - log_hrefs +
+                           ns(log_hrefs, df = best_df["log_hrefs"]))
+g_self_spline <- update(g_bic, . ~ . - log_self_hrefs +
                       ns(log_self_hrefs, df = best_df["log_self_hrefs"]))
 ```
 
 ```{r group-models}
-g_self_f <- update(g_bic, . ~ . - log_self_hrefs + self_f)
+g_self_groups <- update(g_bic, . ~ . - log_self_hrefs + self_f)
 g_img_log <- update(g_bic, . ~ . + log_imgs)
-g_img_f <- update(g_bic, . ~ . + img_f)
-g_vid <- update(g_bic, . ~ . - vid_group + vid_f)
+g_img_groups <- update(g_bic, . ~ . + img_f)
+g_vid_groups <- update(g_bic, . ~ . - vid_group + vid_f)
 ```
 
 Each refit compared with the final model (Table D.1 and Appendix F):
@@ -690,31 +692,31 @@ compare <- function(fit) {
     bic_change = BIC(fit) - BIC(g_bic),
     p_value = anova(g_bic, fit)[2, "Pr(>F)"])
 }
-round(rbind(words_break = compare(g_words_brk), words_spline = compare(g_words_ns),
-            links_break = compare(g_links_brk), links_spline = compare(g_links_ns),
-            self_spline = compare(g_self_ns), self_groups = compare(g_self_f),
-            images_log = compare(g_img_log), images_groups = compare(g_img_f),
-            videos_groups = compare(g_vid)), 4)
+round(rbind(words_break = compare(g_words_break), words_spline = compare(g_words_spline),
+            links_break = compare(g_links_break), links_spline = compare(g_links_spline),
+            self_spline = compare(g_self_spline), self_groups = compare(g_self_groups),
+            images_log = compare(g_img_log), images_groups = compare(g_img_groups),
+            videos_groups = compare(g_vid_groups)), 4)
 ```
 
 Above the breakpoint, both slope terms apply (Table D.2).
 
 ```{r doubling}
-rbind(below = pct_change(g_words_brk, "log_words", log(2)),
-      above = pct_change(g_words_brk, c("log_words", "words_past"), log(2)))
-rbind(below = pct_change(g_links_brk, "log_hrefs", log(2)),
-      above = pct_change(g_links_brk, c("log_hrefs", "links_past"), log(2)))
+rbind(below = pct_change(g_words_break, "log_words", log(2)),
+      above = pct_change(g_words_break, c("log_words", "words_past"), log(2)))
+rbind(below = pct_change(g_links_break, "log_hrefs", log(2)),
+      above = pct_change(g_links_break, c("log_hrefs", "links_past"), log(2)))
 ```
 
 A second word-count breakpoint (Appendix F):
 
 ```{r second-break}
-words_k2 <- best_cut(g_words_brk, model_data$log_words, seq(800, 2500, by = 50))
-words_k2
-model_data$words_past2 <- pmax(model_data$log_words - log1p(words_k2), 0)
-g_words_brk2 <- update(g_words_brk, . ~ . + words_past2)
-anova(g_words_brk, g_words_brk2)
-sum(model_data$n_tokens_content > words_k2)
+words_cut2 <- best_cut(g_words_break, model_data$log_words, seq(800, 2500, by = 50))
+words_cut2
+model_data$words_past2 <- pmax(model_data$log_words - log1p(words_cut2), 0)
+g_words_break2 <- update(g_words_break, . ~ . + words_past2)
+anova(g_words_break, g_words_break2)
+sum(model_data$n_tokens_content > words_cut2)
 ```
 
 Each group compared with the reference group (Tables D.3 and F.1):
@@ -727,9 +729,9 @@ group_effects <- function(fit, var) {
   for (term in terms) out[term, ] <- pct_change(fit, term)
   out
 }
-group_effects(g_self_f, "self_f")
-group_effects(g_vid, "vid_f")
-group_effects(g_img_f, "img_f")
+group_effects(g_self_groups, "self_f")
+group_effects(g_vid_groups, "vid_f")
+group_effects(g_img_groups, "img_f")
 table(model_data$self_f)
 table(model_data$img_f)
 ```
@@ -740,14 +742,14 @@ For the word and link changes, the second slope only applies to the part past th
 
 ```{r recommendations}
 rbind(weekend = pct_change(g_bic, "weekendWeekend"),
-      self_links_3_to_1 = pct_change(g_self_f, "self_f3", -1),
-      video_0_to_1 = pct_change(g_vid, "vid_f1"),
-      video_0_to_2 = pct_change(g_vid, "vid_f2"),
-      links_7_to_15 = pct_change(g_links_brk, c("log_hrefs", "links_past"),
-                                 c(log1p(15) - log1p(7), log1p(15) - log1p(links_k))),
-      words_400_to_1000 = pct_change(g_words_brk, c("log_words", "words_past"),
+      self_links_3_to_1 = pct_change(g_self_groups, "self_f3", -1),
+      video_0_to_1 = pct_change(g_vid_groups, "vid_f1"),
+      video_0_to_2 = pct_change(g_vid_groups, "vid_f2"),
+      links_7_to_15 = pct_change(g_links_break, c("log_hrefs", "links_past"),
+                                 c(log1p(15) - log1p(7), log1p(15) - log1p(links_cut))),
+      words_400_to_1000 = pct_change(g_words_break, c("log_words", "words_past"),
                                      c(log1p(1000) - log1p(400),
-                                       log1p(1000) - log1p(words_k))))
+                                       log1p(1000) - log1p(words_cut))))
 
 c(links_7_or_fewer = mean(model_data$num_hrefs <= 7),
   under_500_words = mean(model_data$n_tokens_content < 500),
@@ -759,51 +761,62 @@ c(links_7_or_fewer = mean(model_data$num_hrefs <= 7),
 
 # 7. Predicted Shares for the Typical Article (Figures 4.4 to 4.7)
 
-The refits predict slightly different shares for the typical article than the final model's 1,640, so `anchor()` scales them to match (see Appendix D).
+The refits predict slightly different shares for the typical article than the final model's 1,640, so `scale_to_final()` scales them to match (see Appendix D).
 
-```{r anchor}
-refits <- list(words = g_words_brk, links = g_links_brk, self_links = g_self_f,
-               images = g_img_f, videos = g_vid)
+```{r scale-to-final}
+refits <- list(words = g_words_break, links = g_links_break, self_links = g_self_groups,
+               images = g_img_groups, videos = g_vid_groups)
 round(sapply(refits, function(fit) exp(predict(fit, typical))))
 
-anchor <- function(fit) exp(predict(g_bic, typical) - predict(fit, typical))
-
-shares_at <- function(fit, raw, var, x) {
-  nd <- typical[rep(1, length(x)), ]
-  nd[[raw]] <- x
-  nd[[var]] <- log1p(x)
-  nd <- add_breaks(nd)
-  exp(predict(fit, nd)) * anchor(fit)
+# Multiplying a refit's predictions by this ratio makes its typical article
+# match the final model
+scale_to_final <- function(fit) {
+  final_pred <- exp(predict(g_bic, typical))
+  refit_pred <- exp(predict(fit, typical))
+  final_pred / refit_pred
 }
 
+# predicted shares for the typical article with one count changed to each value in x
+# count_col is the raw count and log_col is its log, e.g. "num_hrefs" and "log_hrefs"
+shares_at <- function(fit, count_col, log_col, x) {
+  # one copy of the typical article for each value of x
+  new_data <- typical[rep(1, length(x)), ]
+  new_data[[count_col]] <- x
+  new_data[[log_col]] <- log1p(x)
+  new_data <- add_breaks(new_data)
+  exp(predict(fit, new_data)) * scale_to_final(fit)
+}
+
+# Same thing for a grouped variable, one row per group
 group_shares <- function(fit, var, labels) {
-  nd <- typical[rep(1, length(labels)), ]
-  nd[[var]] <- labels
+  new_data <- typical[rep(1, length(labels)), ]
+  new_data[[var]] <- labels
   data.frame(group = factor(labels, levels = labels),
-             shares = exp(predict(fit, nd)) * anchor(fit))
+             shares = exp(predict(fit, new_data)) * scale_to_final(fit))
 }
 ```
 
 The splines check that shares don't drop past the breakpoints and that self-links peak at one.
 
 ```{r spline-check}
-round(shares_at(g_words_ns, "n_tokens_content", "log_words", c(250, 500, 1000, 2500)))
-round(shares_at(g_links_ns, "num_hrefs", "log_hrefs", c(3, 7, 15, 40)))
-round(shares_at(g_self_ns, "num_self_hrefs", "log_self_hrefs", c(0, 1, 2, 3, 11)))
+round(shares_at(g_words_spline, "n_tokens_content", "log_words", c(250, 500, 1000, 2500)))
+round(shares_at(g_links_spline, "num_hrefs", "log_hrefs", c(3, 7, 15, 40)))
+round(shares_at(g_self_spline, "num_self_hrefs", "log_self_hrefs", c(0, 1, 2, 3, 11)))
 ```
 
 ```{r plot-functions}
-plot_zones <- function(fit, raw, var, grid, cut, marks, xlab, title,
+# predicted shares curve, shaded below the breakpoint, with labels at the marks
+plot_zones <- function(fit, count_col, log_col, grid, cut, marks, xlab, title,
                        left_label, right_label) {
-  line <- data.frame(x = grid, y = shares_at(fit, raw, var, grid))
-  pts <- data.frame(x = marks, y = shares_at(fit, raw, var, marks))
+  line <- data.frame(x = grid, y = shares_at(fit, count_col, log_col, grid))
+  labeled <- data.frame(x = marks, y = shares_at(fit, count_col, log_col, marks))
   ggplot(line, aes(x, y)) +
     annotate("rect", xmin = -Inf, xmax = cut, ymin = -Inf, ymax = Inf,
              fill = "antiquewhite") +
     geom_vline(xintercept = cut, linetype = "dotted", colour = "grey50") +
     geom_line(colour = "steelblue", linewidth = 1.1) +
-    geom_point(data = pts, colour = "steelblue", size = 2) +
-    geom_text(data = pts, aes(label = format_comma(round(y, -1))),
+    geom_point(data = labeled, colour = "steelblue", size = 2) +
+    geom_text(data = labeled, aes(label = format_comma(round(y, -1))),
               vjust = -0.9, size = 3) +
     annotate("text", x = min(grid), y = Inf, label = left_label, hjust = 0, vjust = 1.5,
              size = 3.2) +
@@ -814,6 +827,7 @@ plot_zones <- function(fit, raw, var, grid, cut, marks, xlab, title,
     labs(x = xlab, y = "Predicted shares", title = title)
 }
 
+# Bar chart of group_shares() output with the best group in blue
 plot_share_bars <- function(df, xlab, title, best = NULL) {
   df$fill <- ifelse(df$group %in% best, "best", "other")
   ggplot(df, aes(group, shares, fill = fill)) +
@@ -826,25 +840,25 @@ plot_share_bars <- function(df, xlab, title, best = NULL) {
 ```
 
 ```{r zone-plots}
-p <- plot_zones(g_words_brk, "n_tokens_content", "log_words",
+p <- plot_zones(g_words_break, "n_tokens_content", "log_words",
                 grid = seq(100, quantile(model_data$n_tokens_content, 0.99), by = 10),
-                cut = words_k, marks = c(250, 500, 1000, 1500, 2000, 2500),
+                cut = words_cut, marks = c(250, 500, 1000, 1500, 2000, 2500),
                 xlab = "Words", title = "Longer articles keep getting more shares",
                 left_label = "No clear\nchange",
                 right_label = "Steady gains past 500 words")
 ggsave("figures/optimal/words-zones-1.pdf", p, width = 6.5, height = 3.6)
 
-p <- plot_zones(g_links_brk, "num_hrefs", "log_hrefs",
+p <- plot_zones(g_links_break, "num_hrefs", "log_hrefs",
                 grid = seq(quantile(model_data$num_hrefs, 0.05),
                            quantile(model_data$num_hrefs, 0.99), by = 0.5),
-                cut = links_k, marks = c(3, 7, 15, 25, 40),
+                cut = links_cut, marks = c(3, 7, 15, 25, 40),
                 xlab = "Links in the article", title = "Links help once past about 7",
                 left_label = "No real\ngain", right_label = "Shares climb past 7 links")
 ggsave("figures/optimal/links-zones-1.pdf", p, width = 6.5, height = 3.6)
 ```
 
 ```{r bar-plots}
-self_shares <- group_shares(g_self_f, "self_f", self_labels)
+self_shares <- group_shares(g_self_groups, "self_f", self_labels)
 p <- plot_share_bars(self_shares, "Links to the site's own articles",
                      "One self-link does best", best = "1")
 ggsave("figures/optimal/self-bars-1.pdf", p, width = 4.5, height = 3.4)
@@ -861,11 +875,11 @@ p <- model_data |>
        title = "Most articles have more than that")
 ggsave("figures/optimal/self-bars-2.pdf", p, width = 4.5, height = 3.4)
 
-vid_shares <- group_shares(g_vid, "vid_f", vid_labels)
+vid_shares <- group_shares(g_vid_groups, "vid_f", vid_labels)
 p <- plot_share_bars(vid_shares, "Videos", "Gains stop at 2 videos", best = "2")
 ggsave("figures/optimal/visual-bars-1.pdf", p, width = 4.5, height = 3.4)
 
-p <- plot_share_bars(group_shares(g_img_f, "img_f", img_labels), "Images",
+p <- plot_share_bars(group_shares(g_img_groups, "img_f", img_labels), "Images",
                      "No clear best number of images") +
   theme(axis.text.x = element_text(size = 7))
 ggsave("figures/optimal/visual-bars-2.pdf", p, width = 4.5, height = 3.4)
@@ -875,10 +889,10 @@ Predicted shares we mention in Section 4:
 
 ```{r quoted-numbers}
 # 406 words is the typical article
-words_shares <- shares_at(g_words_brk, "n_tokens_content", "log_words",
+words_shares <- shares_at(g_words_break, "n_tokens_content", "log_words",
                           c(406, 500, 1000, 2500))
 unname(round(words_shares, -1))
-unname(round(shares_at(g_links_brk, "num_hrefs", "log_hrefs", c(7, 15, 40)), -1))
+unname(round(shares_at(g_links_break, "num_hrefs", "log_hrefs", c(7, 15, 40)), -1))
 round(self_shares$shares, -1)
 round(vid_shares$shares, -1)
 ```
