@@ -64,21 +64,72 @@ Table 1.2. Summary of data cleaning.
 Cleaning kept about 99.7% of the technology articles, and we used these 7,325 articles for the exploratory analysis and modeling.
 
 \newpage
-**Can change structure; I just based off our final slides
 
 # 2. Exploratory Analysis
 
+Before modeling, we compared median shares across one factor at a time. These comparisons show the raw patterns in the data, but they can mix effects together. If weekend articles were also longer, for example, part of the weekend gain here would come from length. Section 4 separates the factors.
+
 ## 2.1 How Tech Articles Are Shared
+
+Half of tech articles get fewer than 1,700 shares, but the average is 3,070 because a few articles are shared far more (Figure 2.1). The most shared article reached 663,600 shares. The top 10% of articles start at 5,900 shares, and only 4% get more than 10,000.
+
+```{r shares-dist}
+knitr::include_graphics("../figures/eda/shares-dist-1.pdf")
+```
+
+Figure 2.1. Shares for the 7,325 tech articles, on a log scale. Red bars are the top 10% most shared.
 
 ## 2.2 A Typical Tech Article
 
+The median tech article has about 400 words, one image, 7 links and 3 links to the site's own stories. 72% have no video and 87% are posted on a weekday. Section 4 uses an article like this as its typical article.
+
 ## 2.3 Publishing Day
+
+Weekend articles get more shares (Figure 2.2). The median is 1,600 shares from Monday to Thursday, 1,800 on Friday, 2,300 on Saturday and 2,400 on Sunday. The whole range of shares moves up on weekends, which means the gain isn't coming from a few viral weekend articles. Only 13% of tech articles go up on a weekend.
+
+```{r day, fig.show = "hold", out.width = "49%"}
+knitr::include_graphics(c("../figures/eda/day-median-1.pdf", "../figures/eda/day-box-1.pdf"))
+```
+
+Figure 2.2. Median shares by day published (left) and the range of shares by day (right). The number above each bar is the number of articles. Each box covers the middle half of articles, and the line inside it is the median.
 
 ## 2.4 Videos and Images
 
+Articles with video have a higher median than those without (1,900 vs 1,600), and those with two or more videos have the highest median, 2,100 (Figure 2.3). Images show a smaller rise. Articles with 2 to 10 images have medians of 1,800 to 1,900, compared with 1,600 for none or one, and articles with more than 10 drop back to 1,800.
+
+```{r visuals, fig.show = "hold", out.width = "49%"}
+knitr::include_graphics(c("../figures/eda/videos-1.pdf", "../figures/eda/images-1.pdf"))
+```
+
+Figure 2.3. Median shares by number of videos (left) and images (right). The number above each bar is the number of articles.
+
+Splitting image counts by day shows that the day matters more than the image count (Figure 2.4). Weekend articles have higher medians at every image count. Within a day, the medians move up and down with no steady pattern, and many weekend cells have fewer than 100 articles, so Section 4.2 checks the image effect by day with the model.
+
+```{r images-by-day, out.width = "85%"}
+knitr::include_graphics("../figures/eda/images-by-day-1.pdf")
+```
+
+Figure 2.4. Median shares by day published and number of images. Darker cells have higher medians, and n is the number of articles in each cell.
+
 ## 2.5 Length and Links
 
+Longer articles have higher medians, from 1,500 shares for articles under 250 words to 2,500 for articles over 2,000 words (Figure 2.5). Links show a similar rise, but only after the first few. The median stays at 1,600 for articles with up to 8 links, then rises to 2,100 for 16 to 30 links and 2,400 for more than 30.
+
+```{r length-links, fig.show = "hold", out.width = "49%"}
+knitr::include_graphics(c("../figures/eda/length-1.pdf", "../figures/eda/links-1.pdf"))
+```
+
+Figure 2.5. Median shares by word count (left) and number of links (right). The number above each bar is the number of articles.
+
 ## 2.6 Tone and Headlines
+
+Tech articles lean slightly positive, with a median tone of 0.14 on a scale from -1 (very negative) to 1 (very positive), and fewer than 3% score below zero. More positive articles have slightly lower medians, from 1,800 shares for the least positive groups to 1,600 for articles above 0.20 (Figure 2.6). More opinionated articles do slightly better, from 1,600 for the most factual to 1,800 for the most opinionated. Most headlines (55%) score exactly 0, and negative headlines have a median of 1,600, compared with 1,700 for neutral and positive ones.
+
+```{r tone, fig.show = "hold", out.width = "49%"}
+knitr::include_graphics(c("../figures/eda/article-tone-1.pdf", "../figures/eda/title-tone-1.pdf"))
+```
+
+Figure 2.6. Median shares by article tone (left) and headline tone (right). The number above each bar is the number of articles.
 
 \newpage
 
@@ -388,9 +439,9 @@ Each model below changes one part of the final model to check a pattern reported
 
 The final model's log(x + 1) terms for word count, links and self-links can't show a threshold or a peak, so we refit each count with a breakpoint (a linear spline with one knot), a natural spline (degrees of freedom chosen by cross-validation) or groups. Breakpoint p-values are somewhat too small, since we tried many cut points and kept the best one. Each refit predicts slightly fewer shares for the typical article (1,540 to 1,600) than the final model's 1,640. To keep one number for the typical article throughout Section 4, Figures 4.4 to 4.7 multiply each refit's predictions by a constant that brings the typical article to 1,640, which leaves every percent change the same.
 
-Table D.1. Flexible shapes compared with the final model. Negative changes in AIC and BIC mean a better fit.
+Table D.1. Breakpoint, spline and group refits compared with the final model. Negative changes in AIC and BIC mean a better fit.
 
-| Factor | Shape | Extra Terms | AIC Change | BIC Change | p-value |
+| Factor | Model | Extra Terms | AIC Change | BIC Change | p-value |
 |:------------|:------------------------|------:|------:|------:|------:|
 | Word count | Breakpoint at 500 | 1 | -5.5 | 1.4 | 0.0063 |
 | Word count | Spline (4 df) | 3 | -4.3 | 16.4 | 0.016 |
@@ -478,7 +529,8 @@ Table F.1. Image groups compared with one image (3,243 articles), added to the f
 | 31+ | 113 | -5.4% | -19.1% to 10.6% |
 
 # Appendix G. Individual Contributions
+Everyone had equal contributions.
 
 # Appendix H. Code
 
-All code for our final report is in `tech_article_shares.R`.
+All code for our final report is in `tech_article_shares.Rmd`.
