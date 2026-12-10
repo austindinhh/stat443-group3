@@ -182,8 +182,6 @@ p <- tech |>
   scale_fill_manual(values = c(`Bottom 90%` = "steelblue",
                                `Top 10% most shared` = "firebrick"), name = NULL) +
   labs(title = "How many times are tech articles shared?",
-       subtitle = paste0(format_comma(nrow(tech)),
-                         " tech articles after cleaning (x-axis on log scale)"),
        x = "Number of shares (log scale)", y = "Number of articles") +
   theme(legend.position = "top")
 save_eda(p, "shares-dist")
@@ -199,6 +197,29 @@ tech |>
   group_by(feature) |>
   summarise(median = median(value), mean = round(mean(value), 2), max = max(value),
             pct_zero = format_pct(mean(value == 0)))
+
+# Typical article's group in blue
+typical_groups <- c("Words 250-500", "Images 1", "Videos 0", "Links 5-8")
+p <- bind_rows(
+  count(tech, group = length_group) |> mutate(feature = "Words"),
+  count(tech, group = img_group) |> mutate(feature = "Images"),
+  count(tech, group = vid_group) |> mutate(feature = "Videos"),
+  count(tech, group = cut(num_hrefs, c(-Inf, 4, 8, 15, 30, Inf),
+                          labels = c("0-4", "5-8", "9-15", "16-30", "31+"))) |>
+    mutate(feature = "Links")
+) |>
+  mutate(group = factor(as.character(group), levels = unique(as.character(group))),
+         feature = factor(feature, levels = c("Words", "Images", "Videos", "Links")),
+         pct = n / nrow(tech)) |>
+  ggplot(aes(group, pct, fill = paste(feature, group) %in% typical_groups)) +
+  geom_col(width = 0.7) +
+  geom_text(aes(label = format_pct(pct)), vjust = -0.4, size = 3) +
+  facet_wrap(~feature, nrow = 2, scales = "free_x") +
+  scale_fill_manual(values = c(`TRUE` = "steelblue", `FALSE` = "grey75"), guide = "none") +
+  scale_y_continuous(labels = format_pct, expand = expansion(mult = c(0, 0.12))) +
+  labs(x = NULL, y = "Share of tech articles",
+       title = "The typical tech article has about 400 words, one image and no video")
+ggsave("figures/eda/typical-article-1.pdf", p, width = 7, height = 4.5)
 ```
 
 ## Publishing Day (Section 2.3)
@@ -218,6 +239,11 @@ p <- ggplot(tech, aes(weekday, shares)) +
   labs(x = "Day published", y = "Shares (log)",
        title = "On weekends the whole distribution shifts up")
 save_eda(p, "day-box")
+
+# Middle half of shares on weekdays and weekends
+tech |>
+  group_by(is_weekend) |>
+  summarise(q25 = quantile(shares, 0.25), q75 = quantile(shares, 0.75))
 ```
 
 ## Videos and Images (Section 2.4)
