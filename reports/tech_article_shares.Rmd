@@ -882,3 +882,102 @@ unname(round(shares_at(g_links_brk, "num_hrefs", "log_hrefs", c(7, 15, 40)), -1)
 round(self_shares$shares, -1)
 round(vid_shares$shares, -1)
 ```
+
+# 8. Tone and Headlines (Section 5 and Appendices D and F)
+
+Article tone and subjectivity spread, and headline tone (Sections 5.1 and 5.2):
+
+```{r tone-percentiles}
+round(sapply(model_data[c("global_sentiment_polarity", "global_subjectivity")],
+             quantile, c(0.1, 0.5, 0.9)), 2)
+c(article_below_zero = mean(model_data$global_sentiment_polarity < 0),
+  headline_zero = mean(model_data$title_sentiment_polarity == 0),
+  headline_positive = mean(model_data$title_sentiment_polarity > 0),
+  headline_negative = mean(model_data$title_sentiment_polarity < 0))
+```
+
+Moving article tone and subjectivity from their 10th to their 90th percentile:
+
+```{r tone-range}
+tone_p <- quantile(model_data$global_sentiment_polarity, c(0.1, 0.9))
+subj_p <- quantile(model_data$global_subjectivity, c(0.1, 0.9))
+rbind(tone = pct_change(g_bic, "global_sentiment_polarity", unname(diff(tone_p))),
+      subjectivity = pct_change(g_bic, "global_subjectivity", unname(diff(subj_p))))
+
+nd <- typical[c(1, 1), ]
+nd$global_sentiment_polarity <- tone_p
+unname(round(exp(predict(g_bic, nd)), -1))
+```
+
+How much tone adds to the final model, and whether more tone measures or a curve help (Appendix F):
+
+```{r tone-fit}
+g_no_tone <- update(g_bic, . ~ . - global_sentiment_polarity - title_sentiment_polarity)
+round(c(final = summary(g_bic)$adj.r.squared,
+        without_tone = summary(g_no_tone)$adj.r.squared), 3)
+
+g_more_tone <- update(g_bic, . ~ . + global_rate_positive_words + global_rate_negative_words +
+                        avg_positive_polarity + avg_negative_polarity)
+g_tone_ns <- update(g_bic, . ~ . - global_sentiment_polarity +
+                      ns(global_sentiment_polarity, df = 3))
+round(rbind(more_tone = compare(g_more_tone), tone_spline = compare(g_tone_ns)), 4)
+```
+
+Headline tone in five groups, with exactly 0 as neutral (Table D.4):
+
+```{r headline-groups}
+headline_labels <- c("Strong negative", "Mild negative", "Neutral", "Mild positive",
+                     "Strong positive")
+model_data <- model_data |>
+  mutate(headline_f = case_when(
+    title_sentiment_polarity <= -0.5 ~ "Strong negative",
+    title_sentiment_polarity < 0 ~ "Mild negative",
+    title_sentiment_polarity == 0 ~ "Neutral",
+    title_sentiment_polarity < 0.5 ~ "Mild positive",
+    TRUE ~ "Strong positive") |>
+    factor(levels = headline_labels) |>
+    relevel(ref = "Neutral"))
+typical$headline_f <- "Neutral"
+table(model_data$headline_f)
+
+g_headline <- update(g_bic, . ~ . - title_sentiment_polarity + headline_f)
+round(compare(g_headline), 4)
+group_effects(g_headline, "headline_f")
+
+# mildly negative to neutral, for Table 6.1
+pct_change(g_headline, "headline_fMild negative", -1)
+```
+
+Strongly positive headlines also tend to be opinion-like, so we refit the groups with headline subjectivity added:
+
+```{r headline-subjectivity}
+cor(model_data$title_subjectivity, abs(model_data$title_sentiment_polarity))
+g_headline_subj <- update(g_headline, . ~ . + title_subjectivity)
+group_effects(g_headline_subj, "headline_f")
+```
+
+Figure 5.1:
+
+```{r headline-plots}
+round(exp(predict(g_headline, typical)))
+headline_shares <- group_shares(g_headline, "headline_f", headline_labels)
+round(headline_shares$shares, -1)
+
+levels(headline_shares$group) <- sub(" ", "\n", headline_labels)
+p <- plot_share_bars(headline_shares, "Headline tone", "Mildly negative headlines do worst",
+                     best = "Mild\nnegative")
+ggsave("figures/models/headline-groups-1.pdf", p, width = 4.5, height = 3.4)
+
+p <- model_data |>
+  count(group = factor(headline_f, levels = headline_labels)) |>
+  mutate(pct = 100 * n / sum(n), fill = ifelse(group == "Mild negative", "best", "other"),
+         group = factor(sub(" ", "\n", group), levels = sub(" ", "\n", headline_labels))) |>
+  ggplot(aes(group, pct, fill = fill)) +
+  geom_col(width = 0.7) +
+  geom_text(aes(label = paste0(round(pct), "%")), vjust = -0.4, size = 3) +
+  scale_fill_manual(values = c(best = "steelblue", other = "grey70"), guide = "none") +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.1))) +
+  labs(x = "Headline tone", y = "Share of tech articles (%)",
+       title = "Over half of headlines are neutral")
+ggsave("figures/models/headline-groups-2.pdf", p, width = 4.5, height = 3.4)
+```

@@ -215,25 +215,72 @@ knitr::include_graphics(c("../figures/optimal/self-bars-1.pdf",
 Figure 4.7. Predicted shares for a typical article by number of self-links (left) and the share of tech articles with each count (right). Blue marks one self-link.
 
 \newpage
-**Can change structure; I just based off our final slides
 
 # 5. Tone and Headlines
 
-## 5.1 Article Tone
+## 5.1 Article Tone and Subjectivity
+
+The tone of the article is scored by means of a set of predefined words, each of which contributes a positive or negative score to it. Words with a positive score help increase the article score, and negative words decrease it on a scale between -1 (extremely negative) and +1 (extremely positive). Subjectivity is also scored similarly – on a scale between 0 (factual) and +1 (opinion), with an average article scoring 0.46. In general, technological articles are relatively positive, with the average tone score being 0.14. Around 80% of all articles have a tone score in the range between 0.06 and 0.24, and less than 3% have negative scores.
+
+More positive news articles share slightly fewer impressions, with each 0.1 tone change being associated with roughly 5.5% fewer shares (95% CI: 3.0%–7.8%). For instance, a transition from a generally neutral tone (0.06) to a clearly positive tone (0.24) leads to about a 10% decrease in shares, meaning a typical news article might predict approximately 1,550 versus 1,730 shares. More opinionated news articles share marginally more impressions, with an increase in subjectivity from 0.37 to 0.54 correlated with a roughly 7% increase in impressions (2.5%–12.5%).
+
+The effect of article tone (about 8%) and headline tone (about 7%) is not that significant compared to the effect of weekend posts (about 34%) and videos (from 17% to 30%). Removing article tone and headline tone from the model only leads to a slight decline of the adjusted R² from 8.3% to 8.0%, and adding any other type of tones or curved shape doesn't have any impact on the model performance. Thus, there is no particular tone which could bring the best fit.
 
 ## 5.2 Headlines
 
+About 55% of the headlines contain no positive or negative words and they all have zero tones. In addition to that, 35% are positive, whereas 10% are negative. In the last model, the increase in headline's tone by 0.1 results in the increase in shares by 1.3% (between 0.5% and 2.1%).
+
+We split the headlines into five categories because so many headlines obtained an exact value of zero (see Figure 5.1). Mildly negative headlines (between -0.5 and 0) performed the poorest of all categories. On average, an article with a mildly negative headline obtained 1,490 predicted shares, compared with 1,640 for an article with a neutral headline (approximately 10% less in shares, or from 3.3% to 15.3% less). Only 8% of headlines fell in this category. Mildly positive headlines obtained results similar to the results of neutral headlines.
+
+```{r headline-groups, fig.show = "hold", out.width = "46%", fig.align = "center"}
+knitr::include_graphics(c("../figures/models/headline-groups-1.pdf",
+                          "../figures/models/headline-groups-2.pdf"))
+```
+
+Fig 5.1. Share projections for a standard article by sentiment (left) and the share of technology articles in each group (right). The blue represents slightly negative headlines.
+
 \newpage
-**Can change structure; I just based off our final slides
 
 # 6. Recommendations and Conclusions
 
+A regular tech article article shares most on when it was published, if there was a video, and how it linked to other articles. It turns out, length or tone have less weight, and number of images or tone have even less. Most current articles don't follow those steps, so there's potential for improvement. Again, any effect would have come from the past and should be verified with tests before anything changes on the site.
+
 ## 6.1 Recommendations
+
+In Table 6.1, results from Sections 4 and 5 have been turned into one adjustment to make with each recommendation, along with the number of shares it would lead to.
+
+| Recommendation | From | To | Change in Shares |
+|:------------------------------|:---------------|:-------------|:--------------------|
+| Publish on a weekend | Weekday | Weekend | 34% (27% to 42%) |
+| Fewer links to the site's own stories | 3 | 1 | 32% (22% to 42%) |
+| Add video | None | 1 video | 17% (12% to 23%) |
+| Add video | None | 2 videos | 31% (20% to 43%) |
+| More links to other sites | 7 | 15 | 18% (14% to 23%) |
+| Longer articles | 400 words | 1,000 words | 13% (9% to 17%) |
+| Neutral headline | Mildly negative | Neutral | 10% (3% to 18%) |
+
+All of these changes are relevant to a large number of the articles on our current publication. Of all technology articles, 87 percent are posted on weekdays; 66 percent have three or more backlinks; 72 percent of the articles have no video; and approximately 55 percent have seven or fewer links and about 59 percent are shorter than 500 words.
+
+Each row is changed in a different way with the rest kept constant, so they cannot be combined and summed. These variations stem from various versions of the model (Appendix D), and few older articles have changed all of these variables at the same time. As a result, the data provides limited information about the combined effect of all of these variables. The biggest effect is attributed to weekend posting and the use of video and self-linking; these factors are relatively easy to implement.
+
+Image quantity and tone won't have a huge influence on anything. There is no optimal number of images for articles in terms of shares, except that the number tends to reduce a little with each additional picture in case of posting images on Sundays (Section 4.2). The article tone affects sharing by no more than 10% (Section 5.1). We suggest that you keep your current approach and not try to change anything.
 
 ## 6.2 Limitations
 
+- These data relate to 2013 and 2014. Much has happened in social media and with the process in which readers find articles since these times; therefore, the size of the effects reported here may be very different today.
+- Our regression and random forest models accounted for only about 8% to 14% of the variations in shares, depending on the modeling approach (Section 3.4). These models explain to us what works for articles in general, but it is important to realize these models cannot be used to predict which individual article will generate many shares, since most of what determines shares for an individual article is not captured by the data, and it would be something about the nature of the article.
+- We must emphasize that this is a purely observational study; therefore, the correlations between the independent and dependent variables are correlations, not necessarily causal effects. For example, suppose that during the weekends editors tend to select specific stories - part of the weekend effect may then stem from the story itself, instead of the day.
+- For 19% of the technology news articles the weekday value in the data does not align with the article's URL. Once the URL date was used instead of the data day, the weekend effect dropped from 34% to 26%.
+- There are some viral articles which get shared much more than the model expects, hence the confidence intervals might not be very accurate (Section 3.4).
+- Tone is scored from wordlists, meaning it can miss sarcasm or other contexts; therefore, the tone assessment in Section 5 is approximate.
+- Only tech articles were used in the analysis so it is likely that the findings do not hold true across the entire site.
+
 ## 6.3 Next Steps
 
+- A/B testing can be used to test posting on the weekend and posting with video on a story, by randomly choosing stories to post on a weekend instead of the weekday, or to post a story with video versus a story without a video. Since this will be random selection, any difference will be from the change (and not the data).
+- Consider the time of posting, the length of the video, the social sharing, and the author of an article when collecting more information, as these details are currently missing and could have an impact on the variance.
+- Confirm when the story was published with the website records to correct any inconsistency between the publishing day and the date of the article in the dataset.
+- Fit the models again on recently published articles to determine whether the variables still work or if it changes when we apply these variables to different segments of the site (i.e., news versus technology section).
 
 # References
 
@@ -337,7 +384,7 @@ The final model and the random forest were fit on a random 80% of articles and t
 
 # Appendix D. Supporting Models
 
-Each model below changes one part of the final model to check a pattern reported in Section 4.
+Each model below changes one part of the final model to check a pattern reported in Section 4 and 5.
 
 The final model's log(x + 1) terms for word count, links and self-links can't show a threshold or a peak, so we refit each count with a breakpoint (a linear spline with one knot), a natural spline (degrees of freedom chosen by cross-validation) or groups. Breakpoint p-values are somewhat too small, since we tried many cut points and kept the best one. Each refit predicts slightly fewer shares for the typical article (1,540 to 1,600) than the final model's 1,640. To keep one number for the typical article throughout Section 4, Figures 4.4 to 4.7 multiply each refit's predictions by a constant that brings the typical article to 1,640, which leaves every percent change the same.
 
@@ -382,6 +429,17 @@ knitr::include_graphics("../figures/models/images-by-day-interaction-1.pdf")
 
 Figure D.1. Change in shares for each extra image, by day published, from the model with a separate image slope for each day. Black lines are 95% confidence intervals.
 
+In the headline section (Section 5.2), headline sentiment was split into five groups around the thresholds at -0.5, 0, and 0.5, with exactly zero for neutral headlines. Groups decrease the AIC by 1.4 while increasing the BIC by nearly 20 so the model keeps headline sentiment as a single line, and uses only the groups for illustrative purposes. The group model predicted approximately 1,660 shares for a standard article with a neutral headline so figure 5.1 is scaled to 1,640 for consistency with figures 4.4 to 4.7. Headline subjectivity had a 0.69 correlation with headline sentiment, and we also refitted the model adding headline subjectivity (see the last column of table D.4) to the headline groups.
+
+Table D.4. Headline groups compared to neutral headlines (4,033 articles) with 95% confidence intervals.
+
+| Headline Tone | Articles | Change in Shares | With Headline Subjectivity |
+|:------------------|---------:|:------------------------|:--------------------------|
+| Strongly negative | 123 | 5.3% (-8.5% to 21.2%) | -2.3% (-16.5% to 14.3%) |
+| Mildly negative | 622 | -9.5% (-15.3% to -3.3%) | -12.7% (-18.9% to -6.0%) |
+| Mildly positive | 1,900 | -0.7% (-4.9% to 3.6%) | -4.6% (-9.9% to 1.0%) |
+| Strongly positive | 647 | 8.8% (1.8% to 16.3%) | 2.8% (-5.5% to 12.0%) |
+
 # Appendix E. Diagnostics
 
 The final model's residuals center on zero with no curve, and the Q-Q plot has a heavy upper tail from a few viral articles (Figure E.1). The Breusch-Pagan test rejects constant variance (BP = 152.9, p < 0.001), though with 7,325 articles it picks up small differences, and the scale-location plot is nearly flat. Unequal variance doesn't bias the estimates, but the standard errors assume one variance for every article, so the intervals may be slightly off. The log of shares is already the usual fix, and weighted least squares needs known variances we don't have, so we kept the model.
@@ -402,6 +460,8 @@ Each model below changes one part of the final model and was compared with it by
 - Ten image groups improved the fit slightly (p = 0.0023) but raised BIC by 54. The estimates go up and down with no steady trend as image count rises (for example, +16% for 4 to 5 images, 0% for 6 to 10 and +10% for 11 to 15), so we didn't keep them (Table F.1).
 - Splitting the "two or more videos" group into 2, 3 to 5, and 6 or more did not improve the fit (p = 0.82).
 - A second word-count breakpoint, at 1,250 words, was not significant (p = 0.25).
+- Including all four tone measures (positive word share, negative word share, mean polarity of positive and negative words) did not improve the fit of the model (p = 0.33) and increased BIC by 31.
+- A natural spline for tone (3 df) also failed to improve model fit and increased the BIC by 14.
 
 Table F.1. Image groups compared with one image (3,243 articles), added to the final model.
 
